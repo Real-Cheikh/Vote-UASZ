@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GlobalExceptionHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.common</a> &gt; <span class="el_source">GlobalExceptionHandler.java</span></div><h1>GlobalExceptionHandler.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.common;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@RestControllerAdvice
+<span class="fc" id="L20">public class GlobalExceptionHandler {</span>
+
+<span class="fc" id="L22">    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);</span>
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleResourceNotFound(ResourceNotFoundException ex) {
+<span class="nc" id="L26">        log.warn(&quot;Ressource non trouvée : {}&quot;, ex.getMessage());</span>
+<span class="nc" id="L27">        ErrorResponse error = new ErrorResponse(</span>
+<span class="nc" id="L28">                HttpStatus.NOT_FOUND.value(),</span>
+                &quot;Resource Not Found&quot;,
+<span class="nc" id="L30">                ex.getMessage()</span>
+        );
+<span class="nc" id="L32">        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);</span>
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleRateLimitExceeded(RateLimitExceededException ex) {
+<span class="nc" id="L37">        log.warn(&quot;Limite de requêtes atteinte : {}&quot;, ex.getMessage());</span>
+<span class="nc" id="L38">        ErrorResponse error = new ErrorResponse(</span>
+<span class="nc" id="L39">                HttpStatus.TOO_MANY_REQUESTS.value(),</span>
+                &quot;Too Many Requests&quot;,
+<span class="nc" id="L41">                ex.getMessage()</span>
+        );
+<span class="nc" id="L43">        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)</span>
+<span class="nc" id="L44">                .header(&quot;Retry-After&quot;, String.valueOf(ex.getRetryAfterSeconds()))</span>
+<span class="nc" id="L45">                .body(error);</span>
+    }
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleBusinessException(BusinessException ex) {
+<span class="nc" id="L50">        log.warn(&quot;Erreur métier : {}&quot;, ex.getMessage());</span>
+<span class="nc" id="L51">        ErrorResponse error = new ErrorResponse(</span>
+<span class="nc" id="L52">                HttpStatus.BAD_REQUEST.value(),</span>
+                &quot;Business Rule Violation&quot;,
+<span class="nc" id="L54">                ex.getMessage()</span>
+        );
+<span class="nc" id="L56">        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);</span>
+    }
+
+    @ExceptionHandler(VoteException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleVoteException(VoteException ex) {
+<span class="nc" id="L61">        log.warn(&quot;Erreur de vote : {}&quot;, ex.getMessage());</span>
+<span class="nc" id="L62">        ErrorResponse error = new ErrorResponse(</span>
+<span class="nc" id="L63">                HttpStatus.BAD_REQUEST.value(),</span>
+                &quot;Vote Processing Error&quot;,
+<span class="nc" id="L65">                ex.getMessage()</span>
+        );
+<span class="nc" id="L67">        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);</span>
+    }
+
+    @ExceptionHandler(UnauthorizedOperationException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleUnauthorizedOperation(UnauthorizedOperationException ex) {
+<span class="nc" id="L72">        log.warn(&quot;Opération non autorisée : {}&quot;, ex.getMessage());</span>
+<span class="nc" id="L73">        ErrorResponse error = new ErrorResponse(</span>
+<span class="nc" id="L74">                HttpStatus.FORBIDDEN.value(),</span>
+                &quot;Operation Forbidden&quot;,
+<span class="nc" id="L76">                ex.getMessage()</span>
+        );
+<span class="nc" id="L78">        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);</span>
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleAccessDenied(AccessDeniedException ex) {
+<span class="nc" id="L83">        log.warn(&quot;Accès refusé : {}&quot;, ex.getMessage());</span>
+<span class="nc" id="L84">        ErrorResponse error = new ErrorResponse(</span>
+<span class="nc" id="L85">                HttpStatus.FORBIDDEN.value(),</span>
+                &quot;Access Denied&quot;,
+                &quot;Vous ne possédez pas les autorisations nécessaires pour effectuer cette action.&quot;
+        );
+<span class="nc" id="L89">        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);</span>
+    }
+
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleBadCredentials(BadCredentialsException ex) {
+<span class="nc" id="L94">        log.warn(&quot;Échec d'authentification : identifiants invalides&quot;);</span>
+<span class="nc" id="L95">        ErrorResponse error = new ErrorResponse(</span>
+<span class="nc" id="L96">                HttpStatus.UNAUTHORIZED.value(),</span>
+                &quot;Authentication Failed&quot;,
+                &quot;Identifiants invalides ou compte inactif.&quot;
+        );
+<span class="nc" id="L100">        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);</span>
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleValidationErrors(MethodArgumentNotValidException ex) {
+<span class="nc" id="L105">        Map&lt;String, String&gt; errors = new HashMap&lt;&gt;();</span>
+<span class="nc bnc" id="L106" title="All 2 branches missed.">        for (FieldError fieldError : ex.getBindingResult().getFieldErrors()) {</span>
+<span class="nc" id="L107">            errors.put(fieldError.getField(), fieldError.getDefaultMessage());</span>
+<span class="nc" id="L108">        }</span>
+<span class="nc" id="L109">        ErrorResponse error = new ErrorResponse(</span>
+<span class="nc" id="L110">                HttpStatus.BAD_REQUEST.value(),</span>
+                &quot;Validation Error&quot;,
+                &quot;Certains champs de la requête sont invalides.&quot;,
+                errors
+        );
+<span class="nc" id="L115">        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);</span>
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+<span class="nc" id="L120">        ErrorResponse error = new ErrorResponse(</span>
+<span class="nc" id="L121">                HttpStatus.PAYLOAD_TOO_LARGE.value(),</span>
+                &quot;Payload Too Large&quot;,
+                &quot;La taille du fichier téléversé dépasse la limite maximale autorisée (10 Mo).&quot;
+        );
+<span class="nc" id="L125">        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(error);</span>
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+<span class="nc" id="L130">        log.warn(&quot;Violation d'intégrité des données : {}&quot;, ex.getMessage());</span>
+<span class="nc" id="L131">        ErrorResponse error = new ErrorResponse(</span>
+<span class="nc" id="L132">                HttpStatus.CONFLICT.value(),</span>
+                &quot;Data Integrity Conflict&quot;,
+                &quot;Un compte ou un enregistrement existe déjà avec ces identifiants uniques (email ou numéro d'étudiant).&quot;
+        );
+<span class="nc" id="L136">        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);</span>
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleGenericException(Exception ex) {
+<span class="nc" id="L141">        log.error(&quot;Erreur serveur inattendue&quot;, ex);</span>
+<span class="nc" id="L142">        ErrorResponse error = new ErrorResponse(</span>
+<span class="nc" id="L143">                HttpStatus.INTERNAL_SERVER_ERROR.value(),</span>
+                &quot;Internal Server Error&quot;,
+                &quot;Une erreur inattendue est survenue sur le serveur. L'incident a été consigné.&quot;
+        );
+<span class="nc" id="L147">        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

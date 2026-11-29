@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ComplaintController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.complaints</a> &gt; <span class="el_source">ComplaintController.java</span></div><h1>ComplaintController.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.complaints;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import sn.uasz.voteuasz.common.ApiResponse;
+
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/complaints&quot;)
+@Tag(name = &quot;Contentieux &amp; Réclamations&quot;, description = &quot;Dépôt des contestations électorales et instruction par la Commission&quot;)
+public class ComplaintController {
+
+    private final ComplaintService complaintService;
+
+<span class="fc" id="L21">    public ComplaintController(ComplaintService complaintService) {</span>
+<span class="fc" id="L22">        this.complaintService = complaintService;</span>
+<span class="fc" id="L23">    }</span>
+
+    @GetMapping(&quot;/election/{electionId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('COMMISSION_ELECTORALE', 'SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Consulter toutes les réclamations liées à un scrutin (Commission)&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;List&lt;ComplaintDto&gt;&gt;&gt; getComplaintsByElection(@PathVariable Long electionId) {
+<span class="nc" id="L29">        return ResponseEntity.ok(ApiResponse.ok(&quot;Réclamations récupérées&quot;, complaintService.findByElection(electionId)));</span>
+    }
+
+    @GetMapping(&quot;/my&quot;)
+    @Operation(summary = &quot;Consulter ses propres réclamations déposées&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;List&lt;ComplaintDto&gt;&gt;&gt; getMyComplaints() {
+<span class="nc" id="L35">        return ResponseEntity.ok(ApiResponse.ok(&quot;Mes réclamations&quot;, complaintService.findMyComplaints()));</span>
+    }
+
+    @PostMapping
+    @Operation(summary = &quot;Déposer une contestation ou réclamation sur un scrutin&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;ComplaintDto&gt;&gt; submitComplaint(@Valid @RequestBody ComplaintSubmitDto dto) {
+<span class="nc" id="L41">        ComplaintDto created = complaintService.submitComplaint(dto);</span>
+<span class="nc" id="L42">        return ResponseEntity.status(HttpStatus.CREATED)</span>
+<span class="nc" id="L43">                .body(ApiResponse.ok(&quot;Réclamation enregistrée avec succès&quot;, created));</span>
+    }
+
+    @PatchMapping(&quot;/{id}/resolve&quot;)
+    @PreAuthorize(&quot;hasAnyRole('COMMISSION_ELECTORALE', 'SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Rendre une décision motivée sur une réclamation (Commission)&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;ComplaintDto&gt;&gt; resolveComplaint(
+            @PathVariable Long id,
+            @Valid @RequestBody ComplaintResolutionDto resolutionDto) {
+<span class="nc" id="L52">        ComplaintDto updated = complaintService.resolveComplaint(id, resolutionDto);</span>
+<span class="nc" id="L53">        return ResponseEntity.ok(ApiResponse.ok(&quot;Décision de la commission enregistrée&quot;, updated));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

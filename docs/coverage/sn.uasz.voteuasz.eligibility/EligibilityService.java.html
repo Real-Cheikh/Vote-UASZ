@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EligibilityService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.eligibility</a> &gt; <span class="el_source">EligibilityService.java</span></div><h1>EligibilityService.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.eligibility;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import sn.uasz.voteuasz.colleges.College;
+import sn.uasz.voteuasz.common.BusinessException;
+import sn.uasz.voteuasz.common.ResourceNotFoundException;
+import sn.uasz.voteuasz.elections.Election;
+import sn.uasz.voteuasz.elections.ElectionRepository;
+import sn.uasz.voteuasz.elections.ElectionRule;
+import sn.uasz.voteuasz.users.User;
+import sn.uasz.voteuasz.users.UserRepository;
+
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class EligibilityService {
+
+    private final EligibilityRepository eligibilityRepository;
+    private final ElectionRepository electionRepository;
+    private final UserRepository userRepository;
+
+    public EligibilityService(EligibilityRepository eligibilityRepository,
+                              ElectionRepository electionRepository,
+<span class="fc" id="L28">                              UserRepository userRepository) {</span>
+<span class="fc" id="L29">        this.eligibilityRepository = eligibilityRepository;</span>
+<span class="fc" id="L30">        this.electionRepository = electionRepository;</span>
+<span class="fc" id="L31">        this.userRepository = userRepository;</span>
+<span class="fc" id="L32">    }</span>
+
+    @Transactional
+    public EligibilityDto checkUserEligibility(Long electionId, Long userId) {
+<span class="fc" id="L36">        Election election = electionRepository.findById(electionId)</span>
+<span class="pc" id="L37">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Scrutin introuvable : &quot; + electionId));</span>
+
+<span class="fc" id="L39">        User user = userRepository.findById(userId)</span>
+<span class="pc" id="L40">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Électeur introuvable : &quot; + userId));</span>
+
+<span class="fc" id="L42">        Optional&lt;EligibilityRecord&gt; existingRecord = eligibilityRepository.findByElectionIdAndUserId(electionId, userId);</span>
+
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        if (existingRecord.isPresent()) {</span>
+<span class="fc" id="L45">            return EligibilityDto.fromEntity(existingRecord.get());</span>
+        }
+
+        // Évaluation dynamique de l'éligibilité
+<span class="fc" id="L49">        boolean isEligible = evaluateEligibility(election, user);</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        String motif = isEligible ? null : &quot;Vous ne répondez pas aux critères du collège électoral ou des règles du scrutin&quot;;</span>
+
+<span class="fc" id="L52">        EligibilityRecord newRecord = new EligibilityRecord(election, user, isEligible);</span>
+<span class="fc" id="L53">        EligibilityRecord saved = eligibilityRepository.save(newRecord);</span>
+
+<span class="fc" id="L55">        EligibilityDto dto = EligibilityDto.fromEntity(saved);</span>
+<span class="fc" id="L56">        dto.setMotifIneligibilite(motif);</span>
+<span class="fc" id="L57">        return dto;</span>
+    }
+
+    @Transactional
+    public List&lt;EligibilityDto&gt; findEligibleElectionsForUser(Long userId) {
+<span class="nc" id="L62">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L63">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Électeur introuvable&quot;));</span>
+
+<span class="nc" id="L65">        List&lt;Election&gt; activeElections = electionRepository.findActiveElectionsWithDetails();</span>
+<span class="nc" id="L66">        List&lt;EligibilityDto&gt; result = new ArrayList&lt;&gt;();</span>
+
+<span class="nc bnc" id="L68" title="All 2 branches missed.">        for (Election election : activeElections) {</span>
+<span class="nc" id="L69">            Optional&lt;EligibilityRecord&gt; recordOpt = eligibilityRepository.findByElectionIdAndUserId(election.getId(), user.getId());</span>
+<span class="nc bnc" id="L70" title="All 2 branches missed.">            if (recordOpt.isPresent()) {</span>
+<span class="nc bnc" id="L71" title="All 2 branches missed.">                if (recordOpt.get().isEligible()) {</span>
+<span class="nc" id="L72">                    result.add(EligibilityDto.fromEntity(recordOpt.get()));</span>
+                }
+<span class="nc bnc" id="L74" title="All 2 branches missed.">            } else if (evaluateEligibility(election, user)) {</span>
+                // Création à la volée de l'enregistrement d'éligibilité
+<span class="nc" id="L76">                EligibilityRecord record = eligibilityRepository.save(new EligibilityRecord(election, user, true));</span>
+<span class="nc" id="L77">                result.add(EligibilityDto.fromEntity(record));</span>
+            }
+<span class="nc" id="L79">        }</span>
+<span class="nc" id="L80">        return result;</span>
+    }
+
+    @Transactional
+    public boolean markVoteConsumed(Long electionId, Long userId) {
+<span class="fc" id="L85">        int updated = eligibilityRepository.markVotedAtomically(electionId, userId, OffsetDateTime.now());</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">        return updated &gt; 0;</span>
+    }
+
+    private boolean evaluateEligibility(Election election, User user) {
+<span class="pc bpc" id="L90" title="2 of 4 branches missed.">        if (!user.isActif() || user.isBloque()) {</span>
+<span class="nc" id="L91">            return false;</span>
+        }
+
+<span class="fc" id="L94">        College college = election.getCollege();</span>
+<span class="pc bpc" id="L95" title="2 of 4 branches missed.">        if (college != null &amp;&amp; college.getCategorie() != null) {</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">            if (college.getCategorie() != user.getCategorie()) {</span>
+<span class="fc" id="L97">                return false;</span>
+            }
+        }
+
+<span class="fc" id="L101">        ElectionRule rules = election.getRules();</span>
+<span class="pc bpc" id="L102" title="3 of 4 branches missed.">        if (rules != null &amp;&amp; rules.getCategorieRequise() != null) {</span>
+<span class="nc bnc" id="L103" title="All 2 branches missed.">            if (!rules.getCategorieRequise().equalsIgnoreCase(user.getCategorie().name())) {</span>
+<span class="nc" id="L104">                return false;</span>
+            }
+        }
+
+<span class="fc" id="L108">        return true;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

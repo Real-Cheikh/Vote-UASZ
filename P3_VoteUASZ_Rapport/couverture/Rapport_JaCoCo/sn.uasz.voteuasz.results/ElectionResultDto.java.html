@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ElectionResultDto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.results</a> &gt; <span class="el_source">ElectionResultDto.java</span></div><h1>ElectionResultDto.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.results;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+public class ElectionResultDto {
+
+    private Long id;
+    private Long electionId;
+    private String electionTitre;
+    private int inscritsTotal;
+    private int votantsTotal;
+    private int bulletinsValides;
+    private int bulletinsBlancs;
+    private double tauxParticipation;
+    private CountingStatus statutDepouillement;
+    private OffsetDateTime dateDepouillement;
+    private OffsetDateTime dateValidation;
+    private List&lt;CandidateResultDto&gt; resultatsCandidats;
+
+<span class="fc" id="L21">    public ElectionResultDto() {</span>
+<span class="fc" id="L22">    }</span>
+
+    public Long getId() {
+<span class="fc" id="L25">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="fc" id="L29">        this.id = id;</span>
+<span class="fc" id="L30">    }</span>
+
+    public Long getElectionId() {
+<span class="fc" id="L33">        return electionId;</span>
+    }
+
+    public void setElectionId(Long electionId) {
+<span class="fc" id="L37">        this.electionId = electionId;</span>
+<span class="fc" id="L38">    }</span>
+
+    public String getElectionTitre() {
+<span class="fc" id="L41">        return electionTitre;</span>
+    }
+
+    public void setElectionTitre(String electionTitre) {
+<span class="fc" id="L45">        this.electionTitre = electionTitre;</span>
+<span class="fc" id="L46">    }</span>
+
+    public int getInscritsTotal() {
+<span class="fc" id="L49">        return inscritsTotal;</span>
+    }
+
+    public void setInscritsTotal(int inscritsTotal) {
+<span class="fc" id="L53">        this.inscritsTotal = inscritsTotal;</span>
+<span class="fc" id="L54">    }</span>
+
+    public int getVotantsTotal() {
+<span class="fc" id="L57">        return votantsTotal;</span>
+    }
+
+    public void setVotantsTotal(int votantsTotal) {
+<span class="fc" id="L61">        this.votantsTotal = votantsTotal;</span>
+<span class="fc" id="L62">    }</span>
+
+    public int getBulletinsValides() {
+<span class="fc" id="L65">        return bulletinsValides;</span>
+    }
+
+    public void setBulletinsValides(int bulletinsValides) {
+<span class="fc" id="L69">        this.bulletinsValides = bulletinsValides;</span>
+<span class="fc" id="L70">    }</span>
+
+    public int getBulletinsBlancs() {
+<span class="fc" id="L73">        return bulletinsBlancs;</span>
+    }
+
+    public void setBulletinsBlancs(int bulletinsBlancs) {
+<span class="fc" id="L77">        this.bulletinsBlancs = bulletinsBlancs;</span>
+<span class="fc" id="L78">    }</span>
+
+    public double getTauxParticipation() {
+<span class="fc" id="L81">        return tauxParticipation;</span>
+    }
+
+    public void setTauxParticipation(double tauxParticipation) {
+<span class="fc" id="L85">        this.tauxParticipation = tauxParticipation;</span>
+<span class="fc" id="L86">    }</span>
+
+    public CountingStatus getStatutDepouillement() {
+<span class="fc" id="L89">        return statutDepouillement;</span>
+    }
+
+    public void setStatutDepouillement(CountingStatus statutDepouillement) {
+<span class="fc" id="L93">        this.statutDepouillement = statutDepouillement;</span>
+<span class="fc" id="L94">    }</span>
+
+    public OffsetDateTime getDateDepouillement() {
+<span class="fc" id="L97">        return dateDepouillement;</span>
+    }
+
+    public void setDateDepouillement(OffsetDateTime dateDepouillement) {
+<span class="fc" id="L101">        this.dateDepouillement = dateDepouillement;</span>
+<span class="fc" id="L102">    }</span>
+
+    public OffsetDateTime getDateValidation() {
+<span class="fc" id="L105">        return dateValidation;</span>
+    }
+
+    public void setDateValidation(OffsetDateTime dateValidation) {
+<span class="fc" id="L109">        this.dateValidation = dateValidation;</span>
+<span class="fc" id="L110">    }</span>
+
+    public List&lt;CandidateResultDto&gt; getResultatsCandidats() {
+<span class="fc" id="L113">        return resultatsCandidats;</span>
+    }
+
+    public void setResultatsCandidats(List&lt;CandidateResultDto&gt; resultatsCandidats) {
+<span class="fc" id="L117">        this.resultatsCandidats = resultatsCandidats;</span>
+<span class="fc" id="L118">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

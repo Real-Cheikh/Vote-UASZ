@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ElectionController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.elections</a> &gt; <span class="el_source">ElectionController.java</span></div><h1>ElectionController.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.elections;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import sn.uasz.voteuasz.common.ApiResponse;
+
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/elections&quot;)
+@Tag(name = &quot;Élections&quot;, description = &quot;Gestion du cycle de vie des scrutins électoraux de l'UASZ&quot;)
+public class ElectionController {
+
+    private final ElectionService electionService;
+
+<span class="fc" id="L21">    public ElectionController(ElectionService electionService) {</span>
+<span class="fc" id="L22">        this.electionService = electionService;</span>
+<span class="fc" id="L23">    }</span>
+
+    @GetMapping(&quot;/public&quot;)
+    @Operation(summary = &quot;Lister publiquement les scrutins officiels en cours ou passés&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;List&lt;ElectionDto&gt;&gt;&gt; getPublicElections() {
+<span class="nc" id="L28">        return ResponseEntity.ok(ApiResponse.ok(&quot;Élections publiques récupérées&quot;, electionService.findPublicElections()));</span>
+    }
+
+    @GetMapping(&quot;/public/{id}&quot;)
+    @Operation(summary = &quot;Consulter les détails publics d'un scrutin&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;ElectionDto&gt;&gt; getPublicElectionById(@PathVariable Long id) {
+<span class="nc" id="L34">        return ResponseEntity.ok(ApiResponse.ok(&quot;Détails de l'élection&quot;, electionService.findById(id)));</span>
+    }
+
+    @GetMapping
+    @Operation(summary = &quot;Lister tous les scrutins (pour les utilisateurs connectés)&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;List&lt;ElectionDto&gt;&gt;&gt; getAllElections() {
+<span class="nc" id="L40">        return ResponseEntity.ok(ApiResponse.ok(&quot;Liste complète des élections&quot;, electionService.findAll()));</span>
+    }
+
+    @GetMapping(&quot;/{id}&quot;)
+    @Operation(summary = &quot;Obtenir les détails complets d'un scrutin par son identifiant&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;ElectionDto&gt;&gt; getElectionById(@PathVariable Long id) {
+<span class="nc" id="L46">        return ResponseEntity.ok(ApiResponse.ok(&quot;Détails de l'élection&quot;, electionService.findById(id)));</span>
+    }
+
+    @PostMapping(&quot;/manage&quot;)
+    @PreAuthorize(&quot;hasAnyRole('COMMISSION_ELECTORALE', 'SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Créer une nouvelle élection (Commission électorale)&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;ElectionDto&gt;&gt; createElection(@Valid @RequestBody ElectionCreateDto dto) {
+<span class="nc" id="L53">        ElectionDto created = electionService.create(dto);</span>
+<span class="nc" id="L54">        return ResponseEntity.status(HttpStatus.CREATED)</span>
+<span class="nc" id="L55">                .body(ApiResponse.ok(&quot;Élection configurée avec succès en statut DRAFT&quot;, created));</span>
+    }
+
+    @PatchMapping(&quot;/manage/{id}/status&quot;)
+    @PreAuthorize(&quot;hasAnyRole('COMMISSION_ELECTORALE', 'SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Faire avancer le statut de l'élection selon le workflow officiel&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;ElectionDto&gt;&gt; updateElectionStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody ElectionStatusUpdateDto dto) {
+<span class="nc" id="L64">        ElectionDto updated = electionService.updateStatus(id, dto);</span>
+<span class="nc" id="L65">        return ResponseEntity.ok(ApiResponse.ok(&quot;Statut de l'élection mis à jour avec succès&quot;, updated));</span>
+    }
+
+    @DeleteMapping(&quot;/manage/{id}&quot;)
+    @PreAuthorize(&quot;hasRole('SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Supprimer un brouillon d'élection (Super Admin)&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;Void&gt;&gt; deleteElection(@PathVariable Long id) {
+<span class="nc" id="L72">        electionService.delete(id);</span>
+<span class="nc" id="L73">        return ResponseEntity.ok(ApiResponse.ok(&quot;Élection supprimée&quot;, null));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

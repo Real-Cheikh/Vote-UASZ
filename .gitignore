@@ -40,3 +40,8 @@ logs/
 
 # Docker
 .docker/
+
+# Python cache
+__pycache__/
+*.pyc
+

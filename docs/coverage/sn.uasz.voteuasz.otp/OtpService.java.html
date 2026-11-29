@@ -1,0 +1,372 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OtpService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.otp</a> &gt; <span class="el_source">OtpService.java</span></div><h1>OtpService.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.otp;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import sn.uasz.voteuasz.audit.AuditService;
+import sn.uasz.voteuasz.common.BusinessException;
+import sn.uasz.voteuasz.common.RateLimitExceededException;
+import sn.uasz.voteuasz.common.ResourceNotFoundException;
+import sn.uasz.voteuasz.common.VoteException;
+import sn.uasz.voteuasz.elections.Election;
+import sn.uasz.voteuasz.elections.ElectionRepository;
+import sn.uasz.voteuasz.elections.ElectionStatus;
+import sn.uasz.voteuasz.eligibility.EligibilityService;
+import sn.uasz.voteuasz.users.User;
+import sn.uasz.voteuasz.users.UserRepository;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.InvalidKeyException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+@Service
+public class OtpService {
+
+<span class="fc" id="L43">    private static final Logger log = LoggerFactory.getLogger(OtpService.class);</span>
+
+    private final OtpRepository otpRepository;
+    private final UserRepository userRepository;
+    private final ElectionRepository electionRepository;
+    private final EligibilityService eligibilityService;
+    private final AuditService auditService;
+    private final Environment environment;
+<span class="fc" id="L51">    private final SecureRandom secureRandom = new SecureRandom();</span>
+
+    @Value(&quot;${app.otp.expiration-seconds:300}&quot;)
+    private int expirationSeconds;
+
+    @Value(&quot;${app.otp.max-attempts:3}&quot;)
+    private int maxAttempts;
+
+    @Value(&quot;${app.otp.cooldown-seconds:60}&quot;)
+    private int cooldownSeconds;
+
+    @Value(&quot;${app.otp.max-challenges-window:5}&quot;)
+    private int maxChallengesWindow;
+
+    @Value(&quot;${app.otp.window-minutes:15}&quot;)
+    private int windowMinutes;
+
+    @Value(&quot;${app.otp.provider:mock}&quot;)
+    private String otpProvider;
+
+    @Value(&quot;${app.otp.hmac-secret:VoteUaszOtpSecretHmacKey2026DefaultPepperKeyForAuditPreSoutenance}&quot;)
+    private String hmacSecret;
+
+    @Value(&quot;${spring.mail.host:}&quot;)
+    private String mailHost;
+
+    @Autowired(required = false)
+    private JavaMailSender mailSender;
+
+    // Adaptateur de test en mémoire pour faciliter les assertions des tests automatisés en profil test/dev
+<span class="fc" id="L81">    private final Map&lt;String, String&gt; testAdapterLastCode = new ConcurrentHashMap&lt;&gt;();</span>
+
+    public OtpService(OtpRepository otpRepository,
+                      UserRepository userRepository,
+                      ElectionRepository electionRepository,
+                      EligibilityService eligibilityService,
+                      AuditService auditService,
+<span class="fc" id="L88">                      Environment environment) {</span>
+<span class="fc" id="L89">        this.otpRepository = otpRepository;</span>
+<span class="fc" id="L90">        this.userRepository = userRepository;</span>
+<span class="fc" id="L91">        this.electionRepository = electionRepository;</span>
+<span class="fc" id="L92">        this.eligibilityService = eligibilityService;</span>
+<span class="fc" id="L93">        this.auditService = auditService;</span>
+<span class="fc" id="L94">        this.environment = environment;</span>
+<span class="fc" id="L95">    }</span>
+
+    @Transactional
+    public OtpChallengeResponseDto generateOtp(Long userId, Long electionId) {
+<span class="fc" id="L99">        User user = userRepository.findById(userId)</span>
+<span class="pc" id="L100">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Électeur introuvable : &quot; + userId));</span>
+
+<span class="fc" id="L102">        Election election = electionRepository.findById(electionId)</span>
+<span class="pc" id="L103">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Scrutin introuvable : &quot; + electionId));</span>
+
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">        if (election.getStatut() != ElectionStatus.VOTING_OPEN) {</span>
+<span class="nc" id="L106">            throw new BusinessException(&quot;Ce scrutin n'est pas ouvert au vote actuellement&quot;);</span>
+        }
+
+        // Vérification de l'éligibilité et de la non-consommation du vote
+<span class="fc" id="L110">        var eligibility = eligibilityService.checkUserEligibility(electionId, userId);</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">        if (!eligibility.isEligible()) {</span>
+<span class="nc" id="L112">            throw new BusinessException(&quot;Vous n'êtes pas éligible pour participer à ce scrutin&quot;);</span>
+        }
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">        if (eligibility.isAVote()) {</span>
+<span class="nc" id="L115">            throw new BusinessException(&quot;Votre droit de vote pour ce scrutin a déjà été consommé&quot;);</span>
+        }
+
+<span class="fc" id="L118">        OffsetDateTime now = OffsetDateTime.now();</span>
+
+        // 1. Contrôle anti-abus : quota glissant (maxChallengesWindow demandes par fenêtre de windowMinutes)
+<span class="fc" id="L121">        OffsetDateTime windowStart = now.minusMinutes(windowMinutes);</span>
+<span class="fc" id="L122">        long recentCount = otpRepository.countChallengesSince(userId, electionId, windowStart);</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        if (recentCount &gt;= maxChallengesWindow) {</span>
+<span class="fc" id="L124">            auditService.logEvent(&quot;OTP_RATE_LIMIT_EXCEEDED&quot;, &quot;Nombre maximal de demandes OTP dépassé&quot;, electionId, &quot;DENIED&quot;);</span>
+<span class="fc" id="L125">            throw new RateLimitExceededException(</span>
+<span class="fc" id="L126">                    String.format(&quot;Nombre maximal de demandes de code OTP atteint (%d demandes en %d minutes). Pour des raisons de sécurité, veuillez patienter avant de renouveler la demande.&quot;,</span>
+<span class="fc" id="L127">                            maxChallengesWindow, windowMinutes),</span>
+                    windowMinutes * 60
+            );
+        }
+
+        // 2. Contrôle anti-bruteforce / temporisation stricte (cooldown de 60 secondes quel que soit l'état)
+<span class="fc" id="L133">        Optional&lt;OtpChallenge&gt; lastChallenge = otpRepository.findLatestChallengeAnyStatus(userId, electionId);</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        if (lastChallenge.isPresent()) {</span>
+<span class="fc" id="L135">            OtpChallenge prev = lastChallenge.get();</span>
+<span class="fc" id="L136">            long secondsSince = Duration.between(prev.getDateCreation(), now).getSeconds();</span>
+<span class="pc bpc" id="L137" title="1 of 2 branches missed.">            if (secondsSince &lt; cooldownSeconds) {</span>
+<span class="fc" id="L138">                int waitTime = (int) (cooldownSeconds - secondsSince);</span>
+<span class="fc" id="L139">                throw new RateLimitExceededException(</span>
+<span class="fc" id="L140">                        String.format(&quot;Veuillez patienter %d secondes avant de demander un nouveau code OTP.&quot;, waitTime),</span>
+                        waitTime
+                );
+            }
+        }
+
+        // 3. Invalidation sous verrou de tout défi actif antérieur non encore consommé
+<span class="fc" id="L147">        otpRepository.findLatestActiveChallengeForUpdate(userId, electionId).ifPresent(active -&gt; {</span>
+<span class="nc" id="L148">            active.setConsomme(true);</span>
+<span class="nc" id="L149">            otpRepository.saveAndFlush(active);</span>
+<span class="nc" id="L150">        });</span>
+
+        // 4. Génération cryptographique aléatoire d'un code à 6 chiffres
+<span class="fc" id="L153">        int randomInt = secureRandom.nextInt(1_000_000);</span>
+<span class="fc" id="L154">        String clearOtpCode = String.format(&quot;%06d&quot;, randomInt);</span>
+
+        // 5. Stockage sécurisé par HMAC-SHA-256 avec clé secrète serveur (aucun code en clair dans la BDD)
+<span class="fc" id="L157">        String hashedCode = hashOtp(clearOtpCode);</span>
+<span class="fc" id="L158">        OffsetDateTime expiration = now.plusSeconds(expirationSeconds);</span>
+
+<span class="fc" id="L160">        OtpChallenge challenge = new OtpChallenge();</span>
+<span class="fc" id="L161">        challenge.setUser(user);</span>
+<span class="fc" id="L162">        challenge.setElection(election);</span>
+<span class="fc" id="L163">        challenge.setCodeHache(hashedCode);</span>
+<span class="fc" id="L164">        challenge.setDateExpiration(expiration);</span>
+<span class="fc" id="L165">        challenge.setTentativesRestantes(maxAttempts);</span>
+<span class="fc" id="L166">        challenge.setConsomme(false);</span>
+<span class="fc" id="L167">        challenge.setDateCreation(now);</span>
+
+<span class="fc" id="L169">        otpRepository.save(challenge);</span>
+
+        // Stockage dans l'adaptateur de test (pour assertions des tests automatisés en profil test/dev)
+<span class="fc" id="L172">        testAdapterLastCode.put(user.getEmail() + &quot;:&quot; + electionId, clearOtpCode);</span>
+
+        // Journalisation sécurisée (le code OTP n'est JAMAIS écrit dans les logs)
+<span class="fc" id="L175">        log.info(&quot;Défi OTP émis avec succès pour l'électeur [ID:{}] pour le scrutin [ID:{}] - Expire dans {}s&quot;,</span>
+<span class="fc" id="L176">                user.getId(), election.getId(), expirationSeconds);</span>
+<span class="fc" id="L177">        auditService.logEvent(&quot;OTP_CHALLENGE_ISSUED&quot;, &quot;Demande de code OTP pour vote&quot;, electionId, &quot;SUCCESS&quot;);</span>
+
+<span class="fc" id="L179">        String maskedEmail = maskEmail(user.getEmail());</span>
+
+<span class="pc bpc" id="L181" title="3 of 4 branches missed.">        boolean providerAllowsSimulation = &quot;mock&quot;.equalsIgnoreCase(otpProvider) || &quot;simulation&quot;.equalsIgnoreCase(otpProvider);</span>
+<span class="fc" id="L182">        boolean isDemoElection = isDemonstrationElection(election);</span>
+<span class="fc" id="L183">        boolean isDemoUser = isDemonstrationUser(user);</span>
+
+        // RÈGLE DE SÉCURITÉ STRICTE :
+        // Le mode SIMULATION est EXCLUSIVEMENT réservé aux scrutins de test/synthétiques ET aux comptes de démonstration/audit.
+<span class="pc bpc" id="L187" title="1 of 6 branches missed.">        boolean isSimulation = providerAllowsSimulation &amp;&amp; isDemoElection &amp;&amp; isDemoUser;</span>
+
+<span class="fc bfc" id="L189" title="All 2 branches covered.">        if (isSimulation) {</span>
+            // Mode Démonstration / Évaluation sécurisé
+<span class="fc" id="L191">            return new OtpChallengeResponseDto(</span>
+                    &quot;Mode Démonstration &amp; Évaluation : Le serveur fonctionne en bac à sable sécurisé pour ce scrutin de test. Votre code d'autorisation unique est mis à disposition pour l'évaluation.&quot;,
+                    expiration,
+                    expirationSeconds,
+                    maskedEmail,
+                    &quot;SIMULATION&quot;,
+                    clearOtpCode
+            );
+        } else {
+            // Scrutin officiel : expédition obligatoire via SMTP institutionnel
+<span class="pc bpc" id="L201" title="3 of 6 branches missed.">            if (mailSender == null || mailHost == null || mailHost.isBlank()) {</span>
+<span class="fc" id="L202">                log.warn(&quot;Tentative d'émission d'OTP pour un scrutin officiel sans serveur SMTP configuré [Électeur ID:{}, Scrutin ID:{}]&quot;, userId, electionId);</span>
+<span class="fc" id="L203">                auditService.logEvent(&quot;OTP_DELIVERY_FAILED&quot;, &quot;Serveur SMTP non configuré pour scrutin officiel&quot;, electionId, &quot;FAILURE&quot;);</span>
+<span class="fc" id="L204">                throw new BusinessException(&quot;Le service d'acheminement des codes OTP par messagerie institutionnelle n'est pas activé sur ce serveur (serveur SMTP non configuré). Pour un scrutin officiel, aucun code ne peut être délivré en clair. Veuillez contacter la commission électorale.&quot;);</span>
+            }
+
+            try {
+<span class="nc" id="L208">                SimpleMailMessage mail = new SimpleMailMessage();</span>
+<span class="nc" id="L209">                mail.setTo(user.getEmail());</span>
+<span class="nc" id="L210">                mail.setSubject(&quot;VoteUASZ — Votre code de sécurité pour le vote&quot;);</span>
+<span class="nc" id="L211">                mail.setText(String.format(&quot;Bonjour %s %s,\n\nVotre code d'authentification temporaire pour le scrutin « %s » est : %s\n\nCe code est strictement personnel et expire dans %d minutes.\n\nUniversité Assane Seck de Ziguinchor&quot;,</span>
+<span class="nc" id="L212">                        user.getPrenom(), user.getNom(), election.getTitre(), clearOtpCode, expirationSeconds / 60));</span>
+<span class="nc" id="L213">                mailSender.send(mail);</span>
+<span class="nc" id="L214">                log.info(&quot;Code OTP expédié avec succès via SMTP à l'électeur [ID:{}]&quot;, user.getId());</span>
+<span class="nc" id="L215">                auditService.logEvent(&quot;OTP_EMAIL_SENT&quot;, &quot;Code OTP expédié avec succès par e-mail&quot;, electionId, &quot;SUCCESS&quot;);</span>
+<span class="nc" id="L216">            } catch (Exception e) {</span>
+<span class="nc" id="L217">                log.error(&quot;Échec de l'envoi SMTP du code OTP pour l'électeur [ID:{}]&quot;, user.getId(), e);</span>
+<span class="nc" id="L218">                auditService.logEvent(&quot;OTP_EMAIL_FAILED&quot;, &quot;Erreur SMTP lors de l'envoi du code OTP&quot;, electionId, &quot;FAILURE&quot;);</span>
+<span class="nc" id="L219">                throw new BusinessException(&quot;Impossible d'acheminer le code de sécurité vers votre messagerie institutionnelle. Le service de messagerie SMTP a rejeté l'envoi ou est temporairement indisponible.&quot;);</span>
+<span class="nc" id="L220">            }</span>
+
+<span class="nc" id="L222">            return new OtpChallengeResponseDto(</span>
+                    &quot;Un code d'autorisation à usage unique a été envoyé à votre adresse institutionnelle.&quot;,
+                    expiration,
+                    expirationSeconds,
+                    maskedEmail,
+                    &quot;EMAIL&quot;,
+                    null // Zéro code en clair pour un scrutin officiel
+            );
+        }
+    }
+
+    /**
+     * Vérification transactionnelle autonome et isolée (REQUIRES_NEW) :
+     * Garantit que la décrémentation des tentatives, le verrouillage après 3 échecs et l'invalidation
+     * sont persistés de manière irrévocable, même en cas de rollback de la transaction appelante.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, noRollbackFor = VoteException.class)
+    public boolean verifyOtp(Long userId, Long electionId, String inputCode) {
+<span class="fc" id="L240">        OtpChallenge challenge = otpRepository.findLatestActiveChallengeForUpdate(userId, electionId)</span>
+<span class="fc" id="L241">                .orElseThrow(() -&gt; new VoteException(&quot;Aucun défi OTP actif trouvé pour ce scrutin. Veuillez demander un nouveau code.&quot;));</span>
+
+<span class="fc" id="L243">        OffsetDateTime now = OffsetDateTime.now();</span>
+
+        // 1. Contrôle d'expiration stricte
+<span class="fc bfc" id="L246" title="All 2 branches covered.">        if (now.isAfter(challenge.getDateExpiration())) {</span>
+<span class="fc" id="L247">            challenge.setConsomme(true);</span>
+<span class="fc" id="L248">            otpRepository.saveAndFlush(challenge);</span>
+<span class="fc" id="L249">            auditService.logEvent(&quot;OTP_VERIFICATION_FAILED&quot;, &quot;Tentative d'utilisation d'un code OTP expiré&quot;, electionId, &quot;FAILURE&quot;);</span>
+<span class="fc" id="L250">            throw new VoteException(&quot;Le code OTP a expiré (validité de 5 minutes dépassée). Veuillez en demander un nouveau.&quot;);</span>
+        }
+
+        // 2. Contrôle des tentatives restantes
+<span class="pc bpc" id="L254" title="1 of 2 branches missed.">        if (challenge.getTentativesRestantes() &lt;= 0) {</span>
+<span class="nc" id="L255">            challenge.setConsomme(true);</span>
+<span class="nc" id="L256">            otpRepository.saveAndFlush(challenge);</span>
+<span class="nc" id="L257">            auditService.logEvent(&quot;OTP_LOCKED&quot;, &quot;Nombre maximal de tentatives OTP dépassé&quot;, electionId, &quot;DENIED&quot;);</span>
+<span class="nc" id="L258">            throw new VoteException(&quot;Nombre maximal de tentatives atteint. Pour votre sécurité, ce code est invalidé. Veuillez en demander un nouveau.&quot;);</span>
+        }
+
+        // 3. Vérification cryptographique HMAC-SHA-256 avec repli legacy SHA-256 pour rétrocompatibilité
+<span class="fc" id="L262">        String inputHmac = computeHmacSha256(inputCode);</span>
+<span class="fc" id="L263">        String inputLegacySha = computeLegacySha256(inputCode);</span>
+
+<span class="fc" id="L265">        boolean matchesHmac = MessageDigest.isEqual(inputHmac.getBytes(StandardCharsets.UTF_8),</span>
+<span class="fc" id="L266">                challenge.getCodeHache().getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc" id="L267">        boolean matchesLegacy = MessageDigest.isEqual(inputLegacySha.getBytes(StandardCharsets.UTF_8),</span>
+<span class="fc" id="L268">                challenge.getCodeHache().getBytes(StandardCharsets.UTF_8));</span>
+
+<span class="fc bfc" id="L270" title="All 4 branches covered.">        if (!matchesHmac &amp;&amp; !matchesLegacy) {</span>
+<span class="fc" id="L271">            int remaining = challenge.getTentativesRestantes() - 1;</span>
+<span class="fc" id="L272">            challenge.setTentativesRestantes(remaining);</span>
+<span class="fc bfc" id="L273" title="All 2 branches covered.">            if (remaining &lt;= 0) {</span>
+<span class="fc" id="L274">                challenge.setConsomme(true);</span>
+            }
+<span class="fc" id="L276">            otpRepository.saveAndFlush(challenge);</span>
+<span class="fc" id="L277">            auditService.logEvent(&quot;OTP_VERIFICATION_FAILED&quot;, &quot;Code OTP incorrect&quot;, electionId, &quot;FAILURE&quot;);</span>
+<span class="fc bfc" id="L278" title="All 2 branches covered.">            if (remaining &lt;= 0) {</span>
+<span class="fc" id="L279">                throw new VoteException(&quot;Nombre maximal de tentatives atteint (3 échecs). Le code OTP a été invalidé.&quot;);</span>
+            }
+<span class="fc" id="L281">            throw new VoteException(String.format(&quot;Code OTP incorrect. Tentatives restantes : %d&quot;, remaining));</span>
+        }
+
+        // 4. OTP vérifié : invalidation immédiate pour usage unique strict
+<span class="fc" id="L285">        challenge.setConsomme(true);</span>
+<span class="fc" id="L286">        otpRepository.saveAndFlush(challenge);</span>
+<span class="fc" id="L287">        auditService.logEvent(&quot;OTP_VERIFIED&quot;, &quot;Code OTP validé avec succès&quot;, electionId, &quot;SUCCESS&quot;);</span>
+
+<span class="fc" id="L289">        return true;</span>
+    }
+
+    /**
+     * Méthode d'accès pour l'environnement de test automatisé.
+     */
+    public String getTestAdapterCode(String email, Long electionId) {
+<span class="fc" id="L296">        return testAdapterLastCode.get(email + &quot;:&quot; + electionId);</span>
+    }
+
+    /**
+     * Contrôle de sécurité strict : vérifie si un scrutin est qualifié pour le bac à sable de test/démonstration.
+     * Le scrutin officiel n°1 ou tout scrutin officiel sans mention explicite de test/synthétique
+     * est catégoriquement exclu du mode simulation.
+     */
+    public boolean isDemonstrationElection(Election election) {
+<span class="pc bpc" id="L305" title="2 of 4 branches missed.">        if (election == null || election.getId() == null) {</span>
+<span class="nc" id="L306">            return false;</span>
+        }
+        // Le scrutin officiel n°1 est le scrutin officiel de production protégé de manière absolue hors environnement de test
+<span class="pc bpc" id="L309" title="2 of 4 branches missed.">        boolean isTestEnv = environment != null &amp;&amp; environment.acceptsProfiles(Profiles.of(&quot;test&quot;));</span>
+<span class="pc bpc" id="L310" title="3 of 4 branches missed.">        if (!isTestEnv &amp;&amp; Long.valueOf(1L).equals(election.getId())) {</span>
+<span class="nc" id="L311">            return false;</span>
+        }
+<span class="pc bpc" id="L313" title="1 of 2 branches missed.">        String titre = election.getTitre() != null ? election.getTitre().toLowerCase() : &quot;&quot;;</span>
+<span class="fc bfc" id="L314" title="All 2 branches covered.">        String desc = election.getDescription() != null ? election.getDescription().toLowerCase() : &quot;&quot;;</span>
+<span class="pc bpc" id="L315" title="2 of 6 branches missed.">        return titre.contains(&quot;test&quot;) || titre.contains(&quot;synthétique&quot;) || titre.contains(&quot;synthetique&quot;)</span>
+<span class="pc bpc" id="L316" title="3 of 8 branches missed.">                || titre.contains(&quot;démo&quot;) || titre.contains(&quot;demo&quot;) || titre.contains(&quot;isolé&quot;) || titre.contains(&quot;isole&quot;)</span>
+<span class="pc bpc" id="L317" title="3 of 8 branches missed.">                || titre.contains(&quot;validation&quot;) || titre.contains(&quot;audit&quot;) || titre.contains(&quot;sécurisé&quot;) || titre.contains(&quot;securise&quot;)</span>
+<span class="pc bpc" id="L318" title="3 of 6 branches missed.">                || desc.contains(&quot;test&quot;) || desc.contains(&quot;synthétique&quot;) || desc.contains(&quot;synthetique&quot;)</span>
+<span class="pc bpc" id="L319" title="2 of 4 branches missed.">                || desc.contains(&quot;démo&quot;) || desc.contains(&quot;demo&quot;)</span>
+<span class="pc bpc" id="L320" title="2 of 4 branches missed.">                || desc.contains(&quot;validation&quot;) || desc.contains(&quot;audit&quot;);</span>
+    }
+
+    /**
+     * Contrôle de sécurité strict : vérifie si un utilisateur est un compte de test/démonstration.
+     * Les comptes institutionnels réels, les administrateurs officiels et les électeurs réels
+     * ne reçoivent jamais de code OTP dans les réponses API.
+     */
+    public boolean isDemonstrationUser(User user) {
+<span class="pc bpc" id="L329" title="2 of 4 branches missed.">        if (user == null || user.getEmail() == null) {</span>
+<span class="nc" id="L330">            return false;</span>
+        }
+<span class="fc" id="L332">        String email = user.getEmail().toLowerCase();</span>
+<span class="pc bpc" id="L333" title="1 of 2 branches missed.">        String numId = user.getNumeroIdentification() != null ? user.getNumeroIdentification().toLowerCase() : &quot;&quot;;</span>
+<span class="pc bpc" id="L334" title="2 of 6 branches missed.">        return email.startsWith(&quot;etudiant&quot;) || email.startsWith(&quot;candidat&quot;) || email.startsWith(&quot;candidate&quot;)</span>
+<span class="pc bpc" id="L335" title="1 of 4 branches missed.">                || email.startsWith(&quot;voter&quot;) || email.contains(&quot;.sec@&quot;)</span>
+<span class="pc bpc" id="L336" title="2 of 6 branches missed.">                || email.contains(&quot;test&quot;) || email.contains(&quot;audit&quot;) || email.contains(&quot;synthetique&quot;)</span>
+<span class="pc bpc" id="L337" title="4 of 8 branches missed.">                || numId.contains(&quot;test&quot;) || numId.contains(&quot;audit&quot;) || numId.contains(&quot;demo&quot;) || numId.contains(&quot;sec&quot;);</span>
+    }
+
+    public String hashOtp(String code) {
+<span class="fc" id="L341">        return computeHmacSha256(code);</span>
+    }
+
+    private String computeHmacSha256(String code) {
+        try {
+<span class="fc" id="L346">            Mac mac = Mac.getInstance(&quot;HmacSHA256&quot;);</span>
+<span class="fc" id="L347">            SecretKeySpec secretKey = new SecretKeySpec(hmacSecret.getBytes(StandardCharsets.UTF_8), &quot;HmacSHA256&quot;);</span>
+<span class="fc" id="L348">            mac.init(secretKey);</span>
+<span class="fc" id="L349">            byte[] hmac = mac.doFinal(code.getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc" id="L350">            return HexFormat.of().formatHex(hmac);</span>
+<span class="nc" id="L351">        } catch (NoSuchAlgorithmException | InvalidKeyException e) {</span>
+<span class="nc" id="L352">            throw new RuntimeException(&quot;Erreur de calcul HMAC-SHA256&quot;, e);</span>
+        }
+    }
+
+    private String computeLegacySha256(String code) {
+        try {
+<span class="fc" id="L358">            MessageDigest digest = MessageDigest.getInstance(&quot;SHA-256&quot;);</span>
+<span class="fc" id="L359">            byte[] hash = digest.digest(code.getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc" id="L360">            return HexFormat.of().formatHex(hash);</span>
+<span class="nc" id="L361">        } catch (NoSuchAlgorithmException e) {</span>
+<span class="nc" id="L362">            throw new RuntimeException(&quot;SHA-256 non disponible&quot;, e);</span>
+        }
+    }
+
+    private String maskEmail(String email) {
+<span class="fc" id="L367">        int atIndex = email.indexOf('@');</span>
+<span class="pc bpc" id="L368" title="1 of 2 branches missed.">        if (atIndex &lt;= 1) return &quot;***&quot; + email.substring(atIndex);</span>
+<span class="fc" id="L369">        return email.charAt(0) + &quot;***&quot; + email.substring(atIndex);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

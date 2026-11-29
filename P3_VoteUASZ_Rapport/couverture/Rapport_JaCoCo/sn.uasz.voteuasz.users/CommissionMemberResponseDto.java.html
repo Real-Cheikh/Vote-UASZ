@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CommissionMemberResponseDto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.users</a> &gt; <span class="el_source">CommissionMemberResponseDto.java</span></div><h1>CommissionMemberResponseDto.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.users;
+
+import java.util.Set;
+
+public class CommissionMemberResponseDto {
+
+    private Long id;
+    private String email;
+    private String nom;
+    private String prenom;
+    private String numeroIdentification;
+    private String telephone;
+    private UserCategory categorie;
+    private Set&lt;String&gt; roles;
+    private String motDePasseTemporaire; // Délivré UNIQUEMENT lors de la création pour transmission sécurisée hors-bande
+    private String message;
+
+<span class="nc" id="L18">    public CommissionMemberResponseDto() {</span>
+<span class="nc" id="L19">    }</span>
+
+    public CommissionMemberResponseDto(Long id, String email, String nom, String prenom,
+                                       String numeroIdentification, String telephone,
+                                       UserCategory categorie, Set&lt;String&gt; roles,
+<span class="fc" id="L24">                                       String motDePasseTemporaire, String message) {</span>
+<span class="fc" id="L25">        this.id = id;</span>
+<span class="fc" id="L26">        this.email = email;</span>
+<span class="fc" id="L27">        this.nom = nom;</span>
+<span class="fc" id="L28">        this.prenom = prenom;</span>
+<span class="fc" id="L29">        this.numeroIdentification = numeroIdentification;</span>
+<span class="fc" id="L30">        this.telephone = telephone;</span>
+<span class="fc" id="L31">        this.categorie = categorie;</span>
+<span class="fc" id="L32">        this.roles = roles;</span>
+<span class="fc" id="L33">        this.motDePasseTemporaire = motDePasseTemporaire;</span>
+<span class="fc" id="L34">        this.message = message;</span>
+<span class="fc" id="L35">    }</span>
+
+    public Long getId() {
+<span class="fc" id="L38">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="nc" id="L42">        this.id = id;</span>
+<span class="nc" id="L43">    }</span>
+
+    public String getEmail() {
+<span class="fc" id="L46">        return email;</span>
+    }
+
+    public void setEmail(String email) {
+<span class="nc" id="L50">        this.email = email;</span>
+<span class="nc" id="L51">    }</span>
+
+    public String getNom() {
+<span class="nc" id="L54">        return nom;</span>
+    }
+
+    public void setNom(String nom) {
+<span class="nc" id="L58">        this.nom = nom;</span>
+<span class="nc" id="L59">    }</span>
+
+    public String getPrenom() {
+<span class="nc" id="L62">        return prenom;</span>
+    }
+
+    public void setPrenom(String prenom) {
+<span class="nc" id="L66">        this.prenom = prenom;</span>
+<span class="nc" id="L67">    }</span>
+
+    public String getNumeroIdentification() {
+<span class="nc" id="L70">        return numeroIdentification;</span>
+    }
+
+    public void setNumeroIdentification(String numeroIdentification) {
+<span class="nc" id="L74">        this.numeroIdentification = numeroIdentification;</span>
+<span class="nc" id="L75">    }</span>
+
+    public String getTelephone() {
+<span class="nc" id="L78">        return telephone;</span>
+    }
+
+    public void setTelephone(String telephone) {
+<span class="nc" id="L82">        this.telephone = telephone;</span>
+<span class="nc" id="L83">    }</span>
+
+    public UserCategory getCategorie() {
+<span class="nc" id="L86">        return categorie;</span>
+    }
+
+    public void setCategorie(UserCategory categorie) {
+<span class="nc" id="L90">        this.categorie = categorie;</span>
+<span class="nc" id="L91">    }</span>
+
+    public Set&lt;String&gt; getRoles() {
+<span class="fc" id="L94">        return roles;</span>
+    }
+
+    public void setRoles(Set&lt;String&gt; roles) {
+<span class="nc" id="L98">        this.roles = roles;</span>
+<span class="nc" id="L99">    }</span>
+
+    public String getMotDePasseTemporaire() {
+<span class="fc" id="L102">        return motDePasseTemporaire;</span>
+    }
+
+    public void setMotDePasseTemporaire(String motDePasseTemporaire) {
+<span class="nc" id="L106">        this.motDePasseTemporaire = motDePasseTemporaire;</span>
+<span class="nc" id="L107">    }</span>
+
+    public String getMessage() {
+<span class="nc" id="L110">        return message;</span>
+    }
+
+    public void setMessage(String message) {
+<span class="nc" id="L114">        this.message = message;</span>
+<span class="nc" id="L115">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ElectionResult.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.results</a> &gt; <span class="el_source">ElectionResult.java</span></div><h1>ElectionResult.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.results;
+
+import jakarta.persistence.*;
+import sn.uasz.voteuasz.elections.Election;
+
+import java.time.OffsetDateTime;
+
+@Entity
+@Table(name = &quot;election_results&quot;)
+public class ElectionResult {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;election_id&quot;, nullable = false, unique = true)
+    private Election election;
+
+    @Column(name = &quot;inscrits_total&quot;, nullable = false)
+    private int inscritsTotal;
+
+    @Column(name = &quot;votants_total&quot;, nullable = false)
+    private int votantsTotal;
+
+    @Column(name = &quot;bulletins_valides&quot;, nullable = false)
+    private int bulletinsValides;
+
+    @Column(name = &quot;bulletins_blancs&quot;, nullable = false)
+    private int bulletinsBlancs;
+
+    @Column(name = &quot;taux_participation&quot;, nullable = false)
+    private double tauxParticipation;
+
+    @Column(name = &quot;donnees_candidats_json&quot;, columnDefinition = &quot;TEXT&quot;, nullable = false)
+    private String donneesCandidatsJson;
+
+<span class="fc" id="L38">    @Enumerated(EnumType.STRING)</span>
+    @Column(name = &quot;statut_depouillement&quot;, nullable = false, length = 40)
+    private CountingStatus statutDepouillement = CountingStatus.PROVISIONAL;
+
+<span class="fc" id="L42">    @Column(name = &quot;date_depouillement&quot;, nullable = false)</span>
+<span class="fc" id="L43">    private OffsetDateTime dateDepouillement = OffsetDateTime.now();</span>
+
+    @Column(name = &quot;date_validation&quot;)
+    private OffsetDateTime dateValidation;
+
+<span class="fc" id="L48">    public ElectionResult() {</span>
+<span class="fc" id="L49">    }</span>
+
+    public Long getId() {
+<span class="fc" id="L52">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="nc" id="L56">        this.id = id;</span>
+<span class="nc" id="L57">    }</span>
+
+    public Election getElection() {
+<span class="fc" id="L60">        return election;</span>
+    }
+
+    public void setElection(Election election) {
+<span class="fc" id="L64">        this.election = election;</span>
+<span class="fc" id="L65">    }</span>
+
+    public int getInscritsTotal() {
+<span class="fc" id="L68">        return inscritsTotal;</span>
+    }
+
+    public void setInscritsTotal(int inscritsTotal) {
+<span class="fc" id="L72">        this.inscritsTotal = inscritsTotal;</span>
+<span class="fc" id="L73">    }</span>
+
+    public int getVotantsTotal() {
+<span class="fc" id="L76">        return votantsTotal;</span>
+    }
+
+    public void setVotantsTotal(int votantsTotal) {
+<span class="fc" id="L80">        this.votantsTotal = votantsTotal;</span>
+<span class="fc" id="L81">    }</span>
+
+    public int getBulletinsValides() {
+<span class="fc" id="L84">        return bulletinsValides;</span>
+    }
+
+    public void setBulletinsValides(int bulletinsValides) {
+<span class="fc" id="L88">        this.bulletinsValides = bulletinsValides;</span>
+<span class="fc" id="L89">    }</span>
+
+    public int getBulletinsBlancs() {
+<span class="fc" id="L92">        return bulletinsBlancs;</span>
+    }
+
+    public void setBulletinsBlancs(int bulletinsBlancs) {
+<span class="fc" id="L96">        this.bulletinsBlancs = bulletinsBlancs;</span>
+<span class="fc" id="L97">    }</span>
+
+    public double getTauxParticipation() {
+<span class="fc" id="L100">        return tauxParticipation;</span>
+    }
+
+    public void setTauxParticipation(double tauxParticipation) {
+<span class="fc" id="L104">        this.tauxParticipation = tauxParticipation;</span>
+<span class="fc" id="L105">    }</span>
+
+    public String getDonneesCandidatsJson() {
+<span class="fc" id="L108">        return donneesCandidatsJson;</span>
+    }
+
+    public void setDonneesCandidatsJson(String donneesCandidatsJson) {
+<span class="fc" id="L112">        this.donneesCandidatsJson = donneesCandidatsJson;</span>
+<span class="fc" id="L113">    }</span>
+
+    public CountingStatus getStatutDepouillement() {
+<span class="fc" id="L116">        return statutDepouillement;</span>
+    }
+
+    public void setStatutDepouillement(CountingStatus statutDepouillement) {
+<span class="fc" id="L120">        this.statutDepouillement = statutDepouillement;</span>
+<span class="fc" id="L121">    }</span>
+
+    public OffsetDateTime getDateDepouillement() {
+<span class="fc" id="L124">        return dateDepouillement;</span>
+    }
+
+    public void setDateDepouillement(OffsetDateTime dateDepouillement) {
+<span class="fc" id="L128">        this.dateDepouillement = dateDepouillement;</span>
+<span class="fc" id="L129">    }</span>
+
+    public OffsetDateTime getDateValidation() {
+<span class="fc" id="L132">        return dateValidation;</span>
+    }
+
+    public void setDateValidation(OffsetDateTime dateValidation) {
+<span class="fc" id="L136">        this.dateValidation = dateValidation;</span>
+<span class="fc" id="L137">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

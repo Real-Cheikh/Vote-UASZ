@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ResultsController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.results</a> &gt; <span class="el_source">ResultsController.java</span></div><h1>ResultsController.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.results;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import sn.uasz.voteuasz.common.ApiResponse;
+
+@RestController
+@RequestMapping(&quot;/results&quot;)
+@Tag(name = &quot;Résultats &amp; Dépouillement&quot;, description = &quot;Procédures de dépouillement officiel, publication et diffusion temps réel&quot;)
+public class ResultsController {
+
+    private final ResultsService resultsService;
+
+<span class="fc" id="L17">    public ResultsController(ResultsService resultsService) {</span>
+<span class="fc" id="L18">        this.resultsService = resultsService;</span>
+<span class="fc" id="L19">    }</span>
+
+    @GetMapping(&quot;/public/{electionId}&quot;)
+    @Operation(summary = &quot;Consulter publiquement les résultats officiels publiés d'un scrutin&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;ElectionResultDto&gt;&gt; getPublicResults(@PathVariable Long electionId) {
+<span class="nc" id="L24">        return ResponseEntity.ok(ApiResponse.ok(&quot;Résultats officiels récupérés&quot;, resultsService.getPublicResults(electionId)));</span>
+    }
+
+    @PostMapping(&quot;/count/{electionId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('COMMISSION_ELECTORALE', 'SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Effectuer le dépouillement officiel d'un scrutin clôturé (Commission)&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;ElectionResultDto&gt;&gt; countVotes(@PathVariable Long electionId) {
+<span class="nc" id="L31">        ElectionResultDto result = resultsService.countVotes(electionId);</span>
+<span class="nc" id="L32">        return ResponseEntity.ok(ApiResponse.ok(&quot;Dépouillement réalisé avec succès&quot;, result));</span>
+    }
+
+    @PostMapping(&quot;/publish/{electionId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('COMMISSION_ELECTORALE', 'SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Publier officiellement les résultats et diffuser sur WebSocket (Commission)&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;ElectionResultDto&gt;&gt; publishResults(@PathVariable Long electionId) {
+<span class="nc" id="L39">        ElectionResultDto result = resultsService.publishResults(electionId);</span>
+<span class="nc" id="L40">        return ResponseEntity.ok(ApiResponse.ok(&quot;Résultats officiellement publiés et diffusés&quot;, result));</span>
+    }
+
+    @GetMapping(&quot;/election/{electionId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('COMMISSION_ELECTORALE', 'SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Consulter les résultats d'un scrutin pour la Commission&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;ElectionResultDto&gt;&gt; getCommissionResults(@PathVariable Long electionId) {
+<span class="nc" id="L47">        return ResponseEntity.ok(ApiResponse.ok(&quot;Résultats de la commission&quot;, resultsService.getElectionResultsForCommission(electionId)));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

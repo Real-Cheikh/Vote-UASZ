@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CollegeService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.colleges</a> &gt; <span class="el_source">CollegeService.java</span></div><h1>CollegeService.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.colleges;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import sn.uasz.voteuasz.common.BusinessException;
+import sn.uasz.voteuasz.common.ResourceNotFoundException;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class CollegeService {
+
+    private final CollegeRepository collegeRepository;
+
+<span class="fc" id="L16">    public CollegeService(CollegeRepository collegeRepository) {</span>
+<span class="fc" id="L17">        this.collegeRepository = collegeRepository;</span>
+<span class="fc" id="L18">    }</span>
+
+    @Transactional(readOnly = true)
+    public List&lt;CollegeDto&gt; findAll() {
+<span class="fc" id="L22">        return collegeRepository.findAll().stream()</span>
+<span class="fc" id="L23">                .map(CollegeDto::fromEntity)</span>
+<span class="fc" id="L24">                .collect(Collectors.toList());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public CollegeDto findById(Long id) {
+<span class="fc" id="L29">        College college = collegeRepository.findById(id)</span>
+<span class="fc" id="L30">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Collège introuvable avec l'id : &quot; + id));</span>
+<span class="fc" id="L31">        return CollegeDto.fromEntity(college);</span>
+    }
+
+    @Transactional
+    public CollegeDto create(CollegeDto dto) {
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        if (collegeRepository.existsByCode(dto.getCode())) {</span>
+<span class="fc" id="L37">            throw new BusinessException(&quot;Un collège avec ce code existe déjà : &quot; + dto.getCode());</span>
+        }
+
+<span class="fc" id="L40">        College college = new College(</span>
+<span class="fc" id="L41">                dto.getCode().trim().toUpperCase(),</span>
+<span class="fc" id="L42">                dto.getNom().trim(),</span>
+<span class="fc" id="L43">                dto.getDescription(),</span>
+<span class="fc" id="L44">                dto.getUfr(),</span>
+<span class="fc" id="L45">                dto.getDepartement(),</span>
+<span class="fc" id="L46">                dto.getNiveau(),</span>
+<span class="fc" id="L47">                dto.getCategorie()</span>
+        );
+
+<span class="fc" id="L50">        return CollegeDto.fromEntity(collegeRepository.save(college));</span>
+    }
+
+    @Transactional
+    public CollegeDto update(Long id, CollegeDto dto) {
+<span class="fc" id="L55">        College college = collegeRepository.findById(id)</span>
+<span class="pc" id="L56">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Collège introuvable avec l'id : &quot; + id));</span>
+
+<span class="fc" id="L58">        college.setNom(dto.getNom().trim());</span>
+<span class="fc" id="L59">        college.setDescription(dto.getDescription());</span>
+<span class="fc" id="L60">        college.setUfr(dto.getUfr());</span>
+<span class="fc" id="L61">        college.setDepartement(dto.getDepartement());</span>
+<span class="fc" id="L62">        college.setNiveau(dto.getNiveau());</span>
+<span class="fc" id="L63">        college.setCategorie(dto.getCategorie());</span>
+
+<span class="fc" id="L65">        return CollegeDto.fromEntity(collegeRepository.save(college));</span>
+    }
+
+    @Transactional
+    public void delete(Long id) {
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">        if (!collegeRepository.existsById(id)) {</span>
+<span class="nc" id="L71">            throw new ResourceNotFoundException(&quot;Collège introuvable avec l'id : &quot; + id);</span>
+        }
+<span class="fc" id="L73">        collegeRepository.deleteById(id);</span>
+<span class="fc" id="L74">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

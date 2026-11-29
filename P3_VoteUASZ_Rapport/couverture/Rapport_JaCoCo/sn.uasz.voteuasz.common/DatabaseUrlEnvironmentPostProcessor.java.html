@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DatabaseUrlEnvironmentPostProcessor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.common</a> &gt; <span class="el_source">DatabaseUrlEnvironmentPostProcessor.java</span></div><h1>DatabaseUrlEnvironmentPostProcessor.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.common;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.env.EnvironmentPostProcessor;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.MapPropertySource;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Normalise automatiquement l'URL de connexion PostgreSQL/Supabase injectée par Render
+ * (par exemple sous forme postgres://user:pass@host:port/db ou postgresql://...)
+ * en URL JDBC standard acceptée par HikariCP et le pilote PostgreSQL.
+ * Gère de manière robuste les mots de passe contenant des caractères spéciaux comme '@'.
+ */
+<span class="fc" id="L21">public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProcessor {</span>
+
+<span class="fc" id="L23">    private static final Logger log = LoggerFactory.getLogger(DatabaseUrlEnvironmentPostProcessor.class);</span>
+
+<span class="fc" id="L25">    private static final Pattern DB_URL_PATTERN = Pattern.compile(&quot;^(?:postgres|postgresql)://(?:([^:]+):(.*)@)?([^:/]+)(?::(\\d+))?(?:/([^?]+))?(?:\\?(.*))?$&quot;);</span>
+
+    @Override
+    public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
+<span class="fc" id="L29">        String rawUrl = environment.getProperty(&quot;SPRING_DATASOURCE_URL&quot;);</span>
+<span class="pc bpc" id="L30" title="1 of 4 branches missed.">        if (rawUrl == null || rawUrl.isBlank()) {</span>
+<span class="fc" id="L31">            rawUrl = environment.getProperty(&quot;DATABASE_URL&quot;);</span>
+        }
+
+<span class="pc bpc" id="L34" title="1 of 4 branches missed.">        if (rawUrl == null || rawUrl.isBlank()) {</span>
+<span class="fc" id="L35">            return;</span>
+        }
+
+<span class="fc" id="L38">        rawUrl = rawUrl.trim();</span>
+
+        // Si l'URL commence par postgres:// ou postgresql:// (sans jdbc:)
+<span class="fc bfc" id="L41" title="All 4 branches covered.">        if (rawUrl.startsWith(&quot;postgres://&quot;) || rawUrl.startsWith(&quot;postgresql://&quot;)) {</span>
+            try {
+                // Découpage sécurisé : après le schéma, trouver le dernier '@' avant le '/' de la base
+<span class="fc" id="L44">                String schemeLess = rawUrl.substring(rawUrl.indexOf(&quot;://&quot;) + 3);</span>
+
+<span class="fc" id="L46">                String userInfo = null;</span>
+<span class="fc" id="L47">                String rest = schemeLess;</span>
+
+<span class="fc" id="L49">                int firstSlash = schemeLess.indexOf('/');</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">                int lastAtBeforeSlash = (firstSlash != -1) </span>
+<span class="fc" id="L51">                        ? schemeLess.substring(0, firstSlash).lastIndexOf('@') </span>
+<span class="pc" id="L52">                        : schemeLess.lastIndexOf('@');</span>
+
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">                if (lastAtBeforeSlash != -1) {</span>
+<span class="fc" id="L55">                    userInfo = schemeLess.substring(0, lastAtBeforeSlash);</span>
+<span class="fc" id="L56">                    rest = schemeLess.substring(lastAtBeforeSlash + 1);</span>
+                }
+
+<span class="fc" id="L59">                String hostPort = rest;</span>
+<span class="fc" id="L60">                String pathAndQuery = &quot;&quot;;</span>
+<span class="fc" id="L61">                int slashIdx = rest.indexOf('/');</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">                if (slashIdx != -1) {</span>
+<span class="fc" id="L63">                    hostPort = rest.substring(0, slashIdx);</span>
+<span class="fc" id="L64">                    pathAndQuery = rest.substring(slashIdx + 1);</span>
+                }
+
+<span class="fc" id="L67">                String host = hostPort;</span>
+<span class="fc" id="L68">                int port = 5432;</span>
+<span class="fc" id="L69">                int colonIdx = hostPort.lastIndexOf(':');</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">                if (colonIdx != -1) {</span>
+<span class="fc" id="L71">                    host = hostPort.substring(0, colonIdx);</span>
+                    try {
+<span class="fc" id="L73">                        port = Integer.parseInt(hostPort.substring(colonIdx + 1));</span>
+<span class="nc" id="L74">                    } catch (NumberFormatException ignored) {</span>
+<span class="nc" id="L75">                        port = 5432;</span>
+<span class="fc" id="L76">                    }</span>
+                }
+
+<span class="fc" id="L79">                String dbName = &quot;postgres&quot;;</span>
+<span class="fc" id="L80">                String query = null;</span>
+<span class="fc" id="L81">                int qMarkIdx = pathAndQuery.indexOf('?');</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">                if (qMarkIdx != -1) {</span>
+<span class="fc" id="L83">                    dbName = pathAndQuery.substring(0, qMarkIdx);</span>
+<span class="fc" id="L84">                    query = pathAndQuery.substring(qMarkIdx + 1);</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">                } else if (!pathAndQuery.isBlank()) {</span>
+<span class="fc" id="L86">                    dbName = pathAndQuery;</span>
+                }
+
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">                if (dbName.isBlank()) {</span>
+<span class="nc" id="L90">                    dbName = &quot;postgres&quot;;</span>
+                }
+
+<span class="fc" id="L93">                StringBuilder jdbcUrl = new StringBuilder(&quot;jdbc:postgresql://&quot;)</span>
+<span class="fc" id="L94">                        .append(host)</span>
+<span class="fc" id="L95">                        .append(&quot;:&quot;)</span>
+<span class="fc" id="L96">                        .append(port)</span>
+<span class="fc" id="L97">                        .append(&quot;/&quot;)</span>
+<span class="fc" id="L98">                        .append(dbName);</span>
+
+<span class="pc bpc" id="L100" title="1 of 4 branches missed.">                if (query != null &amp;&amp; !query.isBlank()) {</span>
+<span class="fc" id="L101">                    jdbcUrl.append(&quot;?&quot;).append(query);</span>
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">                    if (!query.contains(&quot;sslmode=&quot;)) {</span>
+<span class="nc" id="L103">                        jdbcUrl.append(&quot;&amp;sslmode=require&quot;);</span>
+                    }
+                } else {
+<span class="fc" id="L106">                    jdbcUrl.append(&quot;?sslmode=require&quot;);</span>
+                }
+
+<span class="fc" id="L109">                Map&lt;String, Object&gt; props = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L110">                props.put(&quot;spring.datasource.url&quot;, jdbcUrl.toString());</span>
+
+<span class="pc bpc" id="L112" title="2 of 4 branches missed.">                if (userInfo != null &amp;&amp; !userInfo.isBlank()) {</span>
+<span class="fc" id="L113">                    int firstColon = userInfo.indexOf(':');</span>
+                    String username;
+<span class="fc" id="L115">                    String password = null;</span>
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">                    if (firstColon != -1) {</span>
+<span class="fc" id="L117">                        username = userInfo.substring(0, firstColon);</span>
+<span class="fc" id="L118">                        password = userInfo.substring(firstColon + 1);</span>
+                    } else {
+<span class="nc" id="L120">                        username = userInfo;</span>
+                    }
+
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">                    if (!username.isBlank()) {</span>
+<span class="fc" id="L124">                        String existingUser = environment.getProperty(&quot;SPRING_DATASOURCE_USERNAME&quot;);</span>
+<span class="pc bpc" id="L125" title="5 of 6 branches missed.">                        if (existingUser == null || existingUser.isBlank() || &quot;voteuasz_user&quot;.equals(existingUser)) {</span>
+<span class="fc" id="L126">                            props.put(&quot;spring.datasource.username&quot;, username);</span>
+                        }
+                    }
+<span class="pc bpc" id="L129" title="2 of 4 branches missed.">                    if (password != null &amp;&amp; !password.isBlank()) {</span>
+<span class="fc" id="L130">                        String existingPass = environment.getProperty(&quot;SPRING_DATASOURCE_PASSWORD&quot;);</span>
+<span class="pc bpc" id="L131" title="3 of 4 branches missed.">                        if (existingPass == null || existingPass.isBlank()) {</span>
+<span class="fc" id="L132">                            props.put(&quot;spring.datasource.password&quot;, password);</span>
+                        }
+                    }
+                }
+
+<span class="fc" id="L137">                environment.getPropertySources().addFirst(new MapPropertySource(&quot;supabaseUrlOverrides&quot;, props));</span>
+<span class="fc" id="L138">                log.info(&quot;URL de base de données PostgreSQL/Supabase normalisée avec succès vers JDBC : jdbc:postgresql://{}:{}/{}&quot;, host, port, dbName);</span>
+<span class="nc" id="L139">            } catch (Exception e) {</span>
+<span class="nc" id="L140">                log.warn(&quot;Impossible de normaliser automatiquement l'URL de base de données : {}&quot;, e.getMessage());</span>
+<span class="fc" id="L141">            }</span>
+        }
+<span class="fc" id="L143">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

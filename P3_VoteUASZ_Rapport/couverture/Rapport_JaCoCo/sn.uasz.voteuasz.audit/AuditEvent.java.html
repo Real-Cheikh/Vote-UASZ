@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuditEvent.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.audit</a> &gt; <span class="el_source">AuditEvent.java</span></div><h1>AuditEvent.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.audit;
+
+import jakarta.persistence.*;
+
+import java.time.OffsetDateTime;
+
+@Entity
+@Table(name = &quot;audit_events&quot;)
+public class AuditEvent {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = &quot;event_uuid&quot;, nullable = false, unique = true, length = 64)
+    private String eventUuid;
+
+<span class="fc" id="L18">    @Column(nullable = false)</span>
+<span class="fc" id="L19">    private OffsetDateTime horodatage = OffsetDateTime.now();</span>
+
+    @Column(name = &quot;event_type&quot;, nullable = false, length = 60)
+    private String eventType;
+
+    @Column(length = 120)
+    private String acteur;
+
+    @Column(name = &quot;election_id&quot;)
+    private Long electionId;
+
+    @Column(nullable = false, length = 30)
+    private String resultat;
+
+    @Column(columnDefinition = &quot;TEXT&quot;)
+    private String details;
+
+    @Column(name = &quot;ip_source&quot;, length = 60)
+    private String ipSource;
+
+    @Column(name = &quot;correlation_id&quot;, length = 64)
+    private String correlationId;
+
+    @Column(name = &quot;empreinte_chaine&quot;, length = 64)
+    private String empreinteChaine;
+
+<span class="fc" id="L45">    public AuditEvent() {</span>
+<span class="fc" id="L46">    }</span>
+
+    public Long getId() {
+<span class="nc" id="L49">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="nc" id="L53">        this.id = id;</span>
+<span class="nc" id="L54">    }</span>
+
+    public String getEventUuid() {
+<span class="nc" id="L57">        return eventUuid;</span>
+    }
+
+    public void setEventUuid(String eventUuid) {
+<span class="fc" id="L61">        this.eventUuid = eventUuid;</span>
+<span class="fc" id="L62">    }</span>
+
+    public OffsetDateTime getHorodatage() {
+<span class="nc" id="L65">        return horodatage;</span>
+    }
+
+    public void setHorodatage(OffsetDateTime horodatage) {
+<span class="fc" id="L69">        this.horodatage = horodatage;</span>
+<span class="fc" id="L70">    }</span>
+
+    public String getEventType() {
+<span class="nc" id="L73">        return eventType;</span>
+    }
+
+    public void setEventType(String eventType) {
+<span class="fc" id="L77">        this.eventType = eventType;</span>
+<span class="fc" id="L78">    }</span>
+
+    public String getActeur() {
+<span class="nc" id="L81">        return acteur;</span>
+    }
+
+    public void setActeur(String acteur) {
+<span class="fc" id="L85">        this.acteur = acteur;</span>
+<span class="fc" id="L86">    }</span>
+
+    public Long getElectionId() {
+<span class="nc" id="L89">        return electionId;</span>
+    }
+
+    public void setElectionId(Long electionId) {
+<span class="fc" id="L93">        this.electionId = electionId;</span>
+<span class="fc" id="L94">    }</span>
+
+    public String getResultat() {
+<span class="nc" id="L97">        return resultat;</span>
+    }
+
+    public void setResultat(String resultat) {
+<span class="fc" id="L101">        this.resultat = resultat;</span>
+<span class="fc" id="L102">    }</span>
+
+    public String getDetails() {
+<span class="nc" id="L105">        return details;</span>
+    }
+
+    public void setDetails(String details) {
+<span class="fc" id="L109">        this.details = details;</span>
+<span class="fc" id="L110">    }</span>
+
+    public String getIpSource() {
+<span class="nc" id="L113">        return ipSource;</span>
+    }
+
+    public void setIpSource(String ipSource) {
+<span class="nc" id="L117">        this.ipSource = ipSource;</span>
+<span class="nc" id="L118">    }</span>
+
+    public String getCorrelationId() {
+<span class="nc" id="L121">        return correlationId;</span>
+    }
+
+    public void setCorrelationId(String correlationId) {
+<span class="fc" id="L125">        this.correlationId = correlationId;</span>
+<span class="fc" id="L126">    }</span>
+
+    public String getEmpreinteChaine() {
+<span class="fc" id="L129">        return empreinteChaine;</span>
+    }
+
+    public void setEmpreinteChaine(String empreinteChaine) {
+<span class="fc" id="L133">        this.empreinteChaine = empreinteChaine;</span>
+<span class="fc" id="L134">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

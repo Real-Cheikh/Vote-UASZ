@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EligibilityController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.eligibility</a> &gt; <span class="el_source">EligibilityController.java</span></div><h1>EligibilityController.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.eligibility;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+import sn.uasz.voteuasz.common.ApiResponse;
+import sn.uasz.voteuasz.common.BusinessException;
+import sn.uasz.voteuasz.security.UserPrincipal;
+
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/eligibility&quot;)
+@Tag(name = &quot;Éligibilité Électorale&quot;, description = &quot;Vérification des droits de vote et scrutins accessibles&quot;)
+public class EligibilityController {
+
+    private final EligibilityService eligibilityService;
+
+<span class="fc" id="L22">    public EligibilityController(EligibilityService eligibilityService) {</span>
+<span class="fc" id="L23">        this.eligibilityService = eligibilityService;</span>
+<span class="fc" id="L24">    }</span>
+
+    @GetMapping(&quot;/my-elections&quot;)
+    @Operation(summary = &quot;Obtenir la liste des scrutins auxquels l'électeur connecté est éligible&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;List&lt;EligibilityDto&gt;&gt;&gt; getMyEligibleElections() {
+<span class="nc" id="L29">        Long userId = getCurrentUserId();</span>
+<span class="nc" id="L30">        return ResponseEntity.ok(ApiResponse.ok(&quot;Élections accessibles&quot;, eligibilityService.findEligibleElectionsForUser(userId)));</span>
+    }
+
+    @GetMapping(&quot;/check/{electionId}&quot;)
+    @Operation(summary = &quot;Vérifier le statut d'éligibilité et l'état du droit de vote pour un scrutin&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;EligibilityDto&gt;&gt; checkEligibility(@PathVariable Long electionId) {
+<span class="nc" id="L36">        Long userId = getCurrentUserId();</span>
+<span class="nc" id="L37">        return ResponseEntity.ok(ApiResponse.ok(&quot;Statut d'éligibilité&quot;, eligibilityService.checkUserEligibility(electionId, userId)));</span>
+    }
+
+    private Long getCurrentUserId() {
+<span class="nc" id="L41">        Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="nc bnc" id="L42" title="All 4 branches missed.">        if (auth != null &amp;&amp; auth.getPrincipal() instanceof UserPrincipal principal) {</span>
+<span class="nc" id="L43">            return principal.getId();</span>
+        }
+<span class="nc" id="L45">        throw new BusinessException(&quot;Session non authentifiée&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

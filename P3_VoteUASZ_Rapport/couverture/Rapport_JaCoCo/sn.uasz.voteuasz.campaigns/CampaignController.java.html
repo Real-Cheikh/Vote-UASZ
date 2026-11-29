@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CampaignController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.campaigns</a> &gt; <span class="el_source">CampaignController.java</span></div><h1>CampaignController.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.campaigns;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import sn.uasz.voteuasz.common.ApiResponse;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping(&quot;/campaigns&quot;)
+@Tag(name = &quot;Contenus de Campagne&quot;, description = &quot;Publication et consultation des programmes et médias électoraux&quot;)
+public class CampaignController {
+
+    private final CampaignService campaignService;
+
+<span class="fc" id="L21">    public CampaignController(CampaignService campaignService) {</span>
+<span class="fc" id="L22">        this.campaignService = campaignService;</span>
+<span class="fc" id="L23">    }</span>
+
+    @GetMapping(&quot;/candidacy/{candidacyId}&quot;)
+    @Operation(summary = &quot;Consulter les contenus de campagne autorisés d'un candidat&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;List&lt;CampaignContent&gt;&gt;&gt; getCampaignContents(@PathVariable Long candidacyId) {
+<span class="nc" id="L28">        return ResponseEntity.ok(ApiResponse.ok(&quot;Contenus de campagne&quot;, campaignService.findByCandidacy(candidacyId)));</span>
+    }
+
+    @PostMapping(&quot;/my/{candidacyId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('CANDIDAT', 'ELECTEUR', 'COMMISSION_ELECTORALE', 'SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Publier un message ou programme de campagne pour sa propre candidature validée&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;CampaignContent&gt;&gt; publishCampaignContent(
+            @PathVariable Long candidacyId,
+            @RequestBody Map&lt;String, String&gt; payload) {
+<span class="nc" id="L37">        String titre = payload.getOrDefault(&quot;titre&quot;, &quot;Message de campagne&quot;);</span>
+<span class="nc" id="L38">        String texte = payload.getOrDefault(&quot;texte&quot;, &quot;&quot;);</span>
+<span class="nc" id="L39">        String mediaUrl = payload.get(&quot;mediaUrl&quot;);</span>
+<span class="nc" id="L40">        String typeMedia = payload.getOrDefault(&quot;typeMedia&quot;, &quot;TEXT&quot;);</span>
+
+<span class="nc" id="L42">        CampaignContent created = campaignService.publishContent(candidacyId, titre, texte, mediaUrl, typeMedia);</span>
+<span class="nc" id="L43">        return ResponseEntity.status(HttpStatus.CREATED)</span>
+<span class="nc" id="L44">                .body(ApiResponse.ok(&quot;Contenu de campagne publié avec succès&quot;, created));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

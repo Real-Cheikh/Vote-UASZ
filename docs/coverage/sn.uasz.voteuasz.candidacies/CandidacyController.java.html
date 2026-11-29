@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CandidacyController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.candidacies</a> &gt; <span class="el_source">CandidacyController.java</span></div><h1>CandidacyController.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.candidacies;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import sn.uasz.voteuasz.common.ApiResponse;
+import sn.uasz.voteuasz.elections.ElectionDto;
+
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/candidacies&quot;)
+@Tag(name = &quot;Candidatures &amp; Campagnes&quot;, description = &quot;Dépôt des dossiers, pièces justificatives et validation officielle&quot;)
+public class CandidacyController {
+
+    private final CandidacyService candidacyService;
+    private final FileStorageService fileStorageService;
+
+<span class="fc" id="L27">    public CandidacyController(CandidacyService candidacyService, FileStorageService fileStorageService) {</span>
+<span class="fc" id="L28">        this.candidacyService = candidacyService;</span>
+<span class="fc" id="L29">        this.fileStorageService = fileStorageService;</span>
+<span class="fc" id="L30">    }</span>
+
+    @GetMapping(&quot;/public&quot;)
+    @Operation(summary = &quot;Lister tous les candidats officiels enregistrés&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;List&lt;CandidacyDto&gt;&gt;&gt; getAllPublicCandidates() {
+<span class="nc" id="L35">        return ResponseEntity.ok(ApiResponse.ok(&quot;Tous les candidats officiels&quot;, candidacyService.findAllPublicCandidates()));</span>
+    }
+
+    @GetMapping(&quot;/public/election/{electionId}&quot;)
+    @Operation(summary = &quot;Lister la liste officielle des candidats pour un scrutin&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;List&lt;CandidacyDto&gt;&gt;&gt; getPublicCandidates(@PathVariable Long electionId) {
+<span class="nc" id="L41">        return ResponseEntity.ok(ApiResponse.ok(&quot;Candidats officiels du scrutin&quot;, candidacyService.findPublicCandidatesByElection(electionId)));</span>
+    }
+
+    @GetMapping(&quot;/election/{electionId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('COMMISSION_ELECTORALE', 'SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Consulter tous les dossiers de candidature pour instruction par la Commission&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;List&lt;CandidacyDto&gt;&gt;&gt; getAllCandidatesByElection(@PathVariable Long electionId) {
+<span class="nc" id="L48">        return ResponseEntity.ok(ApiResponse.ok(&quot;Tous les dossiers de candidature&quot;, candidacyService.findAllByElection(electionId)));</span>
+    }
+
+    @GetMapping(&quot;/{id}&quot;)
+    @Operation(summary = &quot;Obtenir les détails d'une candidature&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;CandidacyDto&gt;&gt; getCandidacyById(@PathVariable Long id) {
+<span class="nc" id="L54">        return ResponseEntity.ok(ApiResponse.ok(&quot;Détails de la candidature&quot;, candidacyService.findById(id)));</span>
+    }
+
+    @GetMapping(&quot;/my&quot;)
+    @Operation(summary = &quot;Lister les dossiers de candidature déposés par l'utilisateur connecté&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;List&lt;CandidacyDto&gt;&gt;&gt; getMyCandidacies() {
+<span class="nc" id="L60">        return ResponseEntity.ok(ApiResponse.ok(&quot;Mes candidatures&quot;, candidacyService.findMyCandidacies()));</span>
+    }
+
+    @GetMapping(&quot;/open-elections&quot;)
+    @Operation(summary = &quot;Lister les scrutins actuellement ouverts au dépôt de candidatures pour l'utilisateur&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;List&lt;ElectionDto&gt;&gt;&gt; getOpenElections() {
+<span class="nc" id="L66">        return ResponseEntity.ok(ApiResponse.ok(&quot;Scrutins ouverts aux candidatures&quot;, candidacyService.findOpenElectionsForCurrentUser()));</span>
+    }
+
+    @GetMapping(&quot;/my/election/{electionId}&quot;)
+    @Operation(summary = &quot;Obtenir mon dossier de candidature pour un scrutin spécifique&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;CandidacyDto&gt;&gt; getMyCandidacyByElection(@PathVariable Long electionId) {
+<span class="nc" id="L72">        return ResponseEntity.ok(ApiResponse.ok(&quot;Mon dossier de candidature&quot;, candidacyService.findMyCandidacyByElection(electionId)));</span>
+    }
+
+    @PostMapping(value = &quot;/apply&quot;, consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = &quot;Déposer une candidature à un scrutin ouvert (JSON)&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;CandidacyDto&gt;&gt; applyJson(@Valid @RequestBody CandidacyApplyDto dto) {
+<span class="nc" id="L78">        CandidacyDto created = candidacyService.apply(dto);</span>
+<span class="nc" id="L79">        return ResponseEntity.status(HttpStatus.CREATED)</span>
+<span class="nc" id="L80">                .body(ApiResponse.ok(&quot;Candidature enregistrée avec succès&quot;, created));</span>
+    }
+
+    @PostMapping(value = &quot;/apply&quot;, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = &quot;Déposer une candidature avec pièces justificatives en une seule requête multipart&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;CandidacyDto&gt;&gt; applyMultipart(
+            @RequestParam(&quot;electionId&quot;) Long electionId,
+            @RequestParam(&quot;professionFoi&quot;) String professionFoi,
+            @RequestParam(value = &quot;biographie&quot;, required = false) String biographie,
+            @RequestParam(value = &quot;cvFile&quot;, required = false) MultipartFile cvFile,
+            @RequestParam(value = &quot;photoFile&quot;, required = false) MultipartFile photoFile) {
+<span class="nc" id="L91">        CandidacyDto created = candidacyService.applyWithDocuments(electionId, professionFoi, biographie, cvFile, photoFile);</span>
+<span class="nc" id="L92">        return ResponseEntity.status(HttpStatus.CREATED)</span>
+<span class="nc" id="L93">                .body(ApiResponse.ok(&quot;Candidature et documents enregistrés avec succès&quot;, created));</span>
+    }
+
+    @PostMapping(value = &quot;/{id}/documents&quot;, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = &quot;Téléverser une pièce justificative pour son dossier (CV, Attestation, Photo)&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;CandidateDocumentDto&gt;&gt; uploadDocument(
+            @PathVariable Long id,
+            @RequestParam(&quot;type&quot;) DocumentType type,
+            @RequestParam(&quot;file&quot;) MultipartFile file) {
+<span class="nc" id="L102">        CandidateDocumentDto doc = candidacyService.uploadDocument(id, type, file);</span>
+<span class="nc" id="L103">        return ResponseEntity.ok(ApiResponse.ok(&quot;Document téléversé avec succès&quot;, doc));</span>
+    }
+
+    @GetMapping(&quot;/documents/file/{filename:.+}&quot;)
+    @Operation(summary = &quot;Télécharger ou visualiser un document justificatif sécurisé&quot;)
+    public ResponseEntity&lt;Resource&gt; downloadFile(@PathVariable String filename) {
+<span class="nc" id="L109">        Resource file = fileStorageService.loadFileAsResource(filename);</span>
+<span class="nc" id="L110">        MediaType mediaType = MediaType.APPLICATION_OCTET_STREAM;</span>
+<span class="nc" id="L111">        String lower = filename.toLowerCase();</span>
+<span class="nc bnc" id="L112" title="All 4 branches missed.">        if (lower.endsWith(&quot;.jpg&quot;) || lower.endsWith(&quot;.jpeg&quot;)) {</span>
+<span class="nc" id="L113">            mediaType = MediaType.IMAGE_JPEG;</span>
+<span class="nc bnc" id="L114" title="All 2 branches missed.">        } else if (lower.endsWith(&quot;.png&quot;)) {</span>
+<span class="nc" id="L115">            mediaType = MediaType.IMAGE_PNG;</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        } else if (lower.endsWith(&quot;.pdf&quot;)) {</span>
+<span class="nc" id="L117">            mediaType = MediaType.APPLICATION_PDF;</span>
+        }
+<span class="nc" id="L119">        return ResponseEntity.ok()</span>
+<span class="nc" id="L120">                .contentType(mediaType)</span>
+<span class="nc" id="L121">                .header(HttpHeaders.CONTENT_DISPOSITION, &quot;inline; filename=\&quot;&quot; + file.getFilename() + &quot;\&quot;&quot;)</span>
+<span class="nc" id="L122">                .body(file);</span>
+    }
+
+    @PatchMapping(&quot;/review/{id}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('COMMISSION_ELECTORALE', 'SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Valider ou rejeter un dossier de candidature avec motif officiel&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;CandidacyDto&gt;&gt; reviewCandidacy(
+            @PathVariable Long id,
+            @Valid @RequestBody CandidacyDecisionDto decisionDto) {
+<span class="nc" id="L131">        CandidacyDto updated = candidacyService.reviewCandidacy(id, decisionDto);</span>
+<span class="nc" id="L132">        return ResponseEntity.ok(ApiResponse.ok(&quot;Décision enregistrée avec succès&quot;, updated));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

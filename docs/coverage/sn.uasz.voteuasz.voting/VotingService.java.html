@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VotingService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.voting</a> &gt; <span class="el_source">VotingService.java</span></div><h1>VotingService.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.voting;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import sn.uasz.voteuasz.audit.AuditService;
+import sn.uasz.voteuasz.candidacies.Candidacy;
+import sn.uasz.voteuasz.candidacies.CandidacyRepository;
+import sn.uasz.voteuasz.candidacies.CandidacyStatus;
+import sn.uasz.voteuasz.common.ResourceNotFoundException;
+import sn.uasz.voteuasz.common.VoteException;
+import sn.uasz.voteuasz.elections.Election;
+import sn.uasz.voteuasz.elections.ElectionRepository;
+import sn.uasz.voteuasz.elections.ElectionStatus;
+import sn.uasz.voteuasz.eligibility.EligibilityService;
+import sn.uasz.voteuasz.otp.OtpService;
+import sn.uasz.voteuasz.security.UserPrincipal;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.OffsetDateTime;
+import java.util.HexFormat;
+import java.util.UUID;
+
+@Service
+public class VotingService {
+
+<span class="fc" id="L34">    private static final Logger log = LoggerFactory.getLogger(VotingService.class);</span>
+
+    private final VoteCredentialRepository credentialRepository;
+    private final BallotRepository ballotRepository;
+    private final ElectionRepository electionRepository;
+    private final CandidacyRepository candidacyRepository;
+    private final EligibilityService eligibilityService;
+    private final OtpService otpService;
+    private final AuditService auditService;
+<span class="fc" id="L43">    private final SecureRandom secureRandom = new SecureRandom();</span>
+
+    public VotingService(VoteCredentialRepository credentialRepository,
+                         BallotRepository ballotRepository,
+                         ElectionRepository electionRepository,
+                         CandidacyRepository candidacyRepository,
+                         EligibilityService eligibilityService,
+                         OtpService otpService,
+<span class="fc" id="L51">                         AuditService auditService) {</span>
+<span class="fc" id="L52">        this.credentialRepository = credentialRepository;</span>
+<span class="fc" id="L53">        this.ballotRepository = ballotRepository;</span>
+<span class="fc" id="L54">        this.electionRepository = electionRepository;</span>
+<span class="fc" id="L55">        this.candidacyRepository = candidacyRepository;</span>
+<span class="fc" id="L56">        this.eligibilityService = eligibilityService;</span>
+<span class="fc" id="L57">        this.otpService = otpService;</span>
+<span class="fc" id="L58">        this.auditService = auditService;</span>
+<span class="fc" id="L59">    }</span>
+
+    /**
+     * Étape 1 : Vérification d'éligibilité, validation de l'OTP et délivrance d'un jeton d'autorisation de vote anonyme.
+     * Cette méthode marque de façon atomique le droit de vote comme consommé, mais n'a AUCUNE connaissance du choix futur.
+     */
+    @Transactional
+    public VoteAuthorizationResponseDto requestVoteAuthorization(VoteAuthorizationRequestDto requestDto) {
+<span class="fc" id="L67">        Long userId = getCurrentUserId();</span>
+<span class="fc" id="L68">        Long electionId = requestDto.getElectionId();</span>
+
+<span class="fc" id="L70">        Election election = electionRepository.findById(electionId)</span>
+<span class="pc" id="L71">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Scrutin introuvable : &quot; + electionId));</span>
+
+<span class="fc" id="L73">        OffsetDateTime now = OffsetDateTime.now();</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">        if (election.getStatut() != ElectionStatus.VOTING_OPEN) {</span>
+<span class="nc" id="L75">            throw new VoteException(&quot;Le scrutin n'est pas ouvert au vote&quot;);</span>
+        }
+<span class="pc bpc" id="L77" title="2 of 4 branches missed.">        if (now.isBefore(election.getDateOuverture()) || now.isAfter(election.getDateCloture())) {</span>
+<span class="nc" id="L78">            throw new VoteException(&quot;Le scrutin n'est pas dans sa plage horaire officielle de vote&quot;);</span>
+        }
+
+        // Vérification du code OTP
+<span class="fc" id="L82">        otpService.verifyOtp(userId, electionId, requestDto.getOtpCode());</span>
+
+        // Consommation atomique immédiate du droit de vote dans le registre d'éligibilité
+<span class="fc" id="L85">        boolean consumed = eligibilityService.markVoteConsumed(electionId, userId);</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">        if (!consumed) {</span>
+<span class="nc" id="L87">            auditService.logEvent(&quot;DOUBLE_VOTE_ATTEMPT_BLOCKED&quot;, &quot;Tentative de double vote rejetée au niveau du registre&quot;, electionId, &quot;DENIED&quot;);</span>
+<span class="nc" id="L88">            throw new VoteException(&quot;Votre droit de vote pour ce scrutin a déjà été consommé. Le double vote est strictement impossible.&quot;);</span>
+        }
+
+        // Génération d'un jeton de vote anonyme cryptographique
+<span class="fc" id="L92">        byte[] tokenBytes = new byte[32];</span>
+<span class="fc" id="L93">        secureRandom.nextBytes(tokenBytes);</span>
+<span class="fc" id="L94">        String clearVoteToken = HexFormat.of().formatHex(tokenBytes);</span>
+<span class="fc" id="L95">        String tokenHash = computeSha256(clearVoteToken);</span>
+
+        // Validité du jeton d'autorisation : 15 minutes
+<span class="fc" id="L98">        OffsetDateTime expiration = now.plusMinutes(15);</span>
+<span class="fc" id="L99">        VoteCredential credential = new VoteCredential(tokenHash, election, expiration);</span>
+<span class="fc" id="L100">        credentialRepository.save(credential);</span>
+
+<span class="fc" id="L102">        auditService.logEvent(&quot;VOTE_TOKEN_ISSUED&quot;, &quot;Jeton de vote anonyme émis avec succès&quot;, electionId, &quot;SUCCESS&quot;);</span>
+
+<span class="fc" id="L104">        return new VoteAuthorizationResponseDto(</span>
+                clearVoteToken,
+<span class="fc" id="L106">                election.getId(),</span>
+<span class="fc" id="L107">                election.getTitre(),</span>
+                expiration,
+                &quot;Autorisation de vote accordée. Vous disposez de 15 minutes pour glisser votre bulletin dans l'urne.&quot;
+        );
+    }
+
+    /**
+     * Étape 2 : Dépôt du bulletin dans l'urne électronique.
+     * Reçoit le jeton anonyme et le choix. Le système ne dispose d'aucun lien vers l'identité de l'électeur.
+     */
+    @Transactional
+    public VoteReceiptDto castBallot(CastBallotDto ballotDto) {
+<span class="fc" id="L119">        OffsetDateTime now = OffsetDateTime.now();</span>
+<span class="fc" id="L120">        String tokenHash = computeSha256(ballotDto.getVoteToken());</span>
+
+        // Invalidation atomique du jeton d'autorisation : empêche la réutilisation ou les accès concurrents
+<span class="fc" id="L123">        int rowsUpdated = credentialRepository.consumeTokenAtomically(tokenHash, now);</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        if (rowsUpdated == 0) {</span>
+<span class="fc" id="L125">            auditService.logEvent(&quot;BALLOT_REJECTED&quot;, &quot;Jeton d'autorisation invalide, expiré ou déjà consommé&quot;, ballotDto.getElectionId(), &quot;DENIED&quot;);</span>
+<span class="fc" id="L126">            throw new VoteException(&quot;Jeton d'autorisation de vote invalide, expiré ou déjà utilisé. Votre bulletin a été rejeté.&quot;);</span>
+        }
+
+<span class="fc" id="L129">        Election election = electionRepository.findById(ballotDto.getElectionId())</span>
+<span class="pc" id="L130">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Scrutin introuvable : &quot; + ballotDto.getElectionId()));</span>
+
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">        if (election.getStatut() != ElectionStatus.VOTING_OPEN) {</span>
+<span class="nc" id="L133">            throw new VoteException(&quot;Impossible de déposer un bulletin : le scrutin n'est pas ouvert&quot;);</span>
+        }
+
+<span class="fc" id="L136">        Candidacy candidacy = null;</span>
+<span class="pc bpc" id="L137" title="1 of 2 branches missed.">        if (ballotDto.isEstBlanc()) {</span>
+<span class="nc bnc" id="L138" title="All 2 branches missed.">            if (!election.isPermettreVoteBlanc()) {</span>
+<span class="nc" id="L139">                throw new VoteException(&quot;Le vote blanc n'est pas autorisé pour ce scrutin&quot;);</span>
+            }
+        } else {
+<span class="pc bpc" id="L142" title="1 of 2 branches missed.">            if (ballotDto.getCandidacyId() == null) {</span>
+<span class="nc" id="L143">                throw new VoteException(&quot;Veuillez sélectionner un candidat ou opter pour le vote blanc&quot;);</span>
+            }
+<span class="fc" id="L145">            candidacy = candidacyRepository.findById(ballotDto.getCandidacyId())</span>
+<span class="pc" id="L146">                    .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Candidat introuvable&quot;));</span>
+
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">            if (!candidacy.getElection().getId().equals(election.getId())) {</span>
+<span class="nc" id="L149">                throw new VoteException(&quot;Ce candidat ne concourt pas dans ce scrutin&quot;);</span>
+            }
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">            if (candidacy.getStatut() != CandidacyStatus.VALIDATED) {</span>
+<span class="nc" id="L152">                throw new VoteException(&quot;La candidature sélectionnée n'a pas été officiellement validée&quot;);</span>
+            }
+        }
+
+        // Génération du reçu de vote cryptographique unique (non corrélé au choix)
+<span class="fc" id="L157">        String receiptSeed = UUID.randomUUID() + &quot;|&quot; + election.getId() + &quot;|&quot; + now.toInstant().toEpochMilli();</span>
+<span class="fc" id="L158">        String receiptHash = computeSha256(receiptSeed);</span>
+
+        // Insertion du bulletin anonyme dans l'urne
+<span class="fc" id="L161">        Ballot ballot = new Ballot(election, candidacy, ballotDto.isEstBlanc(), receiptHash);</span>
+<span class="fc" id="L162">        ballotRepository.save(ballot);</span>
+
+<span class="fc" id="L164">        auditService.logEvent(&quot;BALLOT_CAST_SUCCESS&quot;, &quot;Bulletin anonyme déposé dans l'urne avec succès&quot;, election.getId(), &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L165">        log.info(&quot;Bulletin enregistré avec succès dans l'urne électorale [Scrutin ID: {}]&quot;, election.getId());</span>
+
+<span class="fc" id="L167">        return new VoteReceiptDto(</span>
+                receiptHash,
+<span class="fc" id="L169">                election.getId(),</span>
+<span class="fc" id="L170">                election.getTitre(),</span>
+                now,
+                &quot;Votre vote a été validé et scellé dans l'urne électronique avec succès.&quot;
+        );
+    }
+
+    /**
+     * Vérification publique du reçu de vote : atteste de la présence du bulletin dans l'urne sans révéler le choix.
+     */
+    @Transactional(readOnly = true)
+    public ReceiptVerificationDto verifyReceipt(String receiptHash) {
+<span class="pc bpc" id="L181" title="1 of 4 branches missed.">        if (receiptHash == null || !receiptHash.trim().matches(&quot;^[a-fA-F0-9]{64}$&quot;)) {</span>
+<span class="fc" id="L182">            return new ReceiptVerificationDto(</span>
+                    false,
+                    receiptHash,
+                    null,
+                    null,
+                    null,
+                    &quot;Format d'empreinte invalide. Une empreinte SHA-256 valide doit comporter exactement 64 caractères hexadécimaux.&quot;
+            );
+        }
+
+<span class="fc" id="L192">        String cleanHash = receiptHash.trim().toLowerCase();</span>
+<span class="fc" id="L193">        return ballotRepository.findByRecuVoteHash(cleanHash)</span>
+<span class="fc" id="L194">                .map(b -&gt; new ReceiptVerificationDto(</span>
+                        true,
+<span class="fc" id="L196">                        b.getRecuVoteHash(),</span>
+<span class="fc" id="L197">                        b.getElection().getId(),</span>
+<span class="fc" id="L198">                        b.getElection().getTitre(),</span>
+<span class="fc" id="L199">                        b.getDateEnregistrement(),</span>
+                        &quot;Bulletin officiellement certifié présent dans l'urne électronique.&quot;
+                ))
+<span class="fc" id="L202">                .orElseGet(() -&gt; new ReceiptVerificationDto(</span>
+                        false,
+                        cleanHash,
+                        null,
+                        null,
+                        null,
+                        &quot;Aucun bulletin correspondant à cette empreinte de reçu n'a été trouvé dans l'urne.&quot;
+                ));
+    }
+
+    private Long getCurrentUserId() {
+<span class="fc" id="L213">        Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="pc bpc" id="L214" title="2 of 4 branches missed.">        if (auth != null &amp;&amp; auth.getPrincipal() instanceof UserPrincipal principal) {</span>
+<span class="fc" id="L215">            return principal.getId();</span>
+        }
+<span class="nc" id="L217">        throw new VoteException(&quot;Utilisateur non authentifié&quot;);</span>
+    }
+
+    private String computeSha256(String input) {
+        try {
+<span class="fc" id="L222">            MessageDigest digest = MessageDigest.getInstance(&quot;SHA-256&quot;);</span>
+<span class="fc" id="L223">            byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc" id="L224">            return HexFormat.of().formatHex(hash);</span>
+<span class="nc" id="L225">        } catch (NoSuchAlgorithmException e) {</span>
+<span class="nc" id="L226">            throw new RuntimeException(&quot;SHA-256 indisponible&quot;, e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

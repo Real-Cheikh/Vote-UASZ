@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ElectionService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.elections</a> &gt; <span class="el_source">ElectionService.java</span></div><h1>ElectionService.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.elections;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import sn.uasz.voteuasz.audit.AuditService;
+import sn.uasz.voteuasz.colleges.College;
+import sn.uasz.voteuasz.colleges.CollegeRepository;
+import sn.uasz.voteuasz.common.BusinessException;
+import sn.uasz.voteuasz.common.ResourceNotFoundException;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class ElectionService {
+
+<span class="fc" id="L20">    private static final Logger log = LoggerFactory.getLogger(ElectionService.class);</span>
+
+    private final ElectionRepository electionRepository;
+    private final CollegeRepository collegeRepository;
+    private final AuditService auditService;
+
+    public ElectionService(ElectionRepository electionRepository,
+                           CollegeRepository collegeRepository,
+<span class="fc" id="L28">                           AuditService auditService) {</span>
+<span class="fc" id="L29">        this.electionRepository = electionRepository;</span>
+<span class="fc" id="L30">        this.collegeRepository = collegeRepository;</span>
+<span class="fc" id="L31">        this.auditService = auditService;</span>
+<span class="fc" id="L32">    }</span>
+
+    @Transactional(readOnly = true)
+    public List&lt;ElectionDto&gt; findAll() {
+<span class="nc" id="L36">        return electionRepository.findAllWithDetails().stream()</span>
+<span class="nc" id="L37">                .map(ElectionDto::fromEntity)</span>
+<span class="nc" id="L38">                .collect(Collectors.toList());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;ElectionDto&gt; findPublicElections() {
+        // Pour les pages publiques, on affiche les élections qui ne sont pas en simple brouillon
+<span class="nc" id="L44">        List&lt;ElectionStatus&gt; publicStatuses = List.of(</span>
+                ElectionStatus.CANDIDATURES_OPEN,
+                ElectionStatus.CANDIDATURES_CLOSED,
+                ElectionStatus.VALIDATION,
+                ElectionStatus.READY_TO_VOTE,
+                ElectionStatus.VOTING_OPEN,
+                ElectionStatus.VOTING_CLOSED,
+                ElectionStatus.COUNTING,
+                ElectionStatus.RESULTS_PUBLISHED,
+                ElectionStatus.ARCHIVED
+        );
+<span class="nc" id="L55">        return electionRepository.findByStatutInWithDetails(publicStatuses).stream()</span>
+<span class="nc" id="L56">                .map(ElectionDto::fromEntity)</span>
+<span class="nc" id="L57">                .collect(Collectors.toList());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public ElectionDto findById(Long id) {
+<span class="nc" id="L62">        Election election = electionRepository.findByIdWithDetails(id)</span>
+<span class="nc" id="L63">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Élection introuvable avec l'id : &quot; + id));</span>
+<span class="nc" id="L64">        return ElectionDto.fromEntity(election);</span>
+    }
+
+    @Transactional
+    public ElectionDto create(ElectionCreateDto dto) {
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">        if (dto.getDateCloture().isBefore(dto.getDateOuverture())) {</span>
+<span class="nc" id="L70">            throw new BusinessException(&quot;La date de clôture doit être postérieure à la date d'ouverture du scrutin&quot;);</span>
+        }
+
+<span class="fc" id="L73">        College college = collegeRepository.findById(dto.getCollegeId())</span>
+<span class="pc" id="L74">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Collège électoral introuvable : &quot; + dto.getCollegeId()));</span>
+
+<span class="fc" id="L76">        Election election = new Election();</span>
+<span class="fc" id="L77">        election.setTitre(dto.getTitre().trim());</span>
+<span class="fc" id="L78">        election.setDescription(dto.getDescription());</span>
+<span class="fc" id="L79">        election.setType(dto.getType());</span>
+<span class="fc" id="L80">        election.setCollege(college);</span>
+<span class="fc" id="L81">        election.setDateOuverture(dto.getDateOuverture());</span>
+<span class="fc" id="L82">        election.setDateCloture(dto.getDateCloture());</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">        election.setStatut(dto.isOuvrirCandidatures() ? ElectionStatus.CANDIDATURES_OPEN : ElectionStatus.DRAFT);</span>
+<span class="fc" id="L84">        election.setPermettreVoteBlanc(dto.isPermettreVoteBlanc());</span>
+<span class="fc" id="L85">        election.setDescriptionRegles(dto.getDescriptionRegles());</span>
+<span class="fc" id="L86">        election.setDateCreation(OffsetDateTime.now());</span>
+
+<span class="fc" id="L88">        ElectionRule rules = new ElectionRule();</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        rules.setUfrCible(dto.getUfrCible() != null ? dto.getUfrCible() : college.getUfr());</span>
+<span class="pc bpc" id="L90" title="1 of 2 branches missed.">        rules.setDepartementCible(dto.getDepartementCible() != null ? dto.getDepartementCible() : college.getDepartement());</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        rules.setNiveauRequis(dto.getNiveauRequis() != null ? dto.getNiveauRequis() : college.getNiveau());</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">        rules.setCategorieRequise(dto.getCategorieRequise() != null ? dto.getCategorieRequise() : college.getCategorie().name());</span>
+<span class="fc" id="L93">        election.setRules(rules);</span>
+
+<span class="fc" id="L95">        Election saved = electionRepository.save(election);</span>
+<span class="fc" id="L96">        auditService.logEvent(&quot;ELECTION_CREATED&quot;, &quot;Création de l'élection: &quot; + saved.getTitre(), saved.getId(), &quot;SUCCESS&quot;);</span>
+
+<span class="fc" id="L98">        return ElectionDto.fromEntity(saved);</span>
+    }
+
+    @Transactional
+    public ElectionDto updateStatus(Long id, ElectionStatusUpdateDto dto) {
+<span class="fc" id="L103">        Election election = electionRepository.findById(id)</span>
+<span class="pc" id="L104">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Élection introuvable avec l'id : &quot; + id));</span>
+
+<span class="fc" id="L106">        ElectionStatus currentStatus = election.getStatut();</span>
+<span class="fc" id="L107">        ElectionStatus targetStatus = dto.getStatut();</span>
+
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">        if (currentStatus == targetStatus) {</span>
+<span class="nc" id="L110">            return ElectionDto.fromEntity(election);</span>
+        }
+
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        if (!currentStatus.canTransitionTo(targetStatus)) {</span>
+<span class="fc" id="L114">            throw new BusinessException(String.format(</span>
+                    &quot;Transition d'état illégale de '%s' vers '%s'. Les règles du workflow électoral interdisent cette opération.&quot;,
+                    currentStatus, targetStatus));
+        }
+
+        // Vérifications spécifiques de conformité temporelle et organisationnelle
+<span class="fc" id="L120">        OffsetDateTime now = OffsetDateTime.now();</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (targetStatus == ElectionStatus.VOTING_OPEN) {</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">            if (now.isAfter(election.getDateCloture())) {</span>
+<span class="nc" id="L123">                throw new BusinessException(&quot;Impossible d'ouvrir le scrutin : la date limite de clôture est déjà dépassée&quot;);</span>
+            }
+        }
+
+<span class="pc bpc" id="L127" title="3 of 4 branches missed.">        if (targetStatus == ElectionStatus.COUNTING &amp;&amp; currentStatus != ElectionStatus.VOTING_CLOSED) {</span>
+<span class="nc" id="L128">            throw new BusinessException(&quot;Le dépouillement ne peut être initié que lorsque le scrutin est formellement clôturé (VOTING_CLOSED)&quot;);</span>
+        }
+
+<span class="fc" id="L131">        election.setStatut(targetStatus);</span>
+<span class="fc" id="L132">        Election updated = electionRepository.save(election);</span>
+
+<span class="fc" id="L134">        auditService.logEvent(</span>
+                &quot;ELECTION_STATUS_CHANGED&quot;,
+<span class="fc" id="L136">                String.format(&quot;Statut passé de %s à %s. Motif: %s&quot;, currentStatus, targetStatus, dto.getMotif()),</span>
+<span class="fc" id="L137">                updated.getId(),</span>
+                &quot;SUCCESS&quot;
+        );
+
+<span class="fc" id="L141">        return ElectionDto.fromEntity(updated);</span>
+    }
+
+    @Transactional
+    public void delete(Long id) {
+<span class="nc" id="L146">        Election election = electionRepository.findById(id)</span>
+<span class="nc" id="L147">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Élection introuvable : &quot; + id));</span>
+
+        // Empêcher la suppression d'une élection contenant des votes ou des résultats
+<span class="nc bnc" id="L150" title="All 4 branches missed.">        if (election.getStatut() != ElectionStatus.DRAFT &amp;&amp; election.getStatut() != ElectionStatus.ARCHIVED) {</span>
+<span class="nc" id="L151">            throw new BusinessException(&quot;Impossible de supprimer une élection en cours ou ayant fait l'objet d'un scrutin actif. Archivez-la plutôt.&quot;);</span>
+        }
+
+<span class="nc" id="L154">        electionRepository.delete(election);</span>
+<span class="nc" id="L155">        auditService.logEvent(&quot;ELECTION_DELETED&quot;, &quot;Suppression de l'élection ID &quot; + id, id, &quot;SUCCESS&quot;);</span>
+<span class="nc" id="L156">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EligibilityDto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.eligibility</a> &gt; <span class="el_source">EligibilityDto.java</span></div><h1>EligibilityDto.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.eligibility;
+
+import sn.uasz.voteuasz.elections.ElectionDto;
+
+import java.time.OffsetDateTime;
+
+public class EligibilityDto {
+
+    private Long id;
+    private Long electionId;
+    private ElectionDto election;
+    private boolean eligible;
+    private boolean aVote;
+    private OffsetDateTime dateVote;
+    private String motifIneligibilite;
+
+<span class="fc" id="L17">    public EligibilityDto() {</span>
+<span class="fc" id="L18">    }</span>
+
+    public static EligibilityDto fromEntity(EligibilityRecord record) {
+<span class="fc" id="L21">        EligibilityDto dto = new EligibilityDto();</span>
+<span class="fc" id="L22">        dto.setId(record.getId());</span>
+<span class="fc" id="L23">        dto.setElectionId(record.getElection().getId());</span>
+<span class="fc" id="L24">        dto.setElection(ElectionDto.fromEntity(record.getElection()));</span>
+<span class="fc" id="L25">        dto.setEligible(record.isEligible());</span>
+<span class="fc" id="L26">        dto.setAVote(record.isaVote());</span>
+<span class="fc" id="L27">        dto.setDateVote(record.getDateVote());</span>
+<span class="fc" id="L28">        return dto;</span>
+    }
+
+    public Long getId() {
+<span class="nc" id="L32">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="fc" id="L36">        this.id = id;</span>
+<span class="fc" id="L37">    }</span>
+
+    public Long getElectionId() {
+<span class="nc" id="L40">        return electionId;</span>
+    }
+
+    public void setElectionId(Long electionId) {
+<span class="fc" id="L44">        this.electionId = electionId;</span>
+<span class="fc" id="L45">    }</span>
+
+    public ElectionDto getElection() {
+<span class="nc" id="L48">        return election;</span>
+    }
+
+    public void setElection(ElectionDto election) {
+<span class="fc" id="L52">        this.election = election;</span>
+<span class="fc" id="L53">    }</span>
+
+    public boolean isEligible() {
+<span class="fc" id="L56">        return eligible;</span>
+    }
+
+    public void setEligible(boolean eligible) {
+<span class="fc" id="L60">        this.eligible = eligible;</span>
+<span class="fc" id="L61">    }</span>
+
+    public boolean isAVote() {
+<span class="fc" id="L64">        return aVote;</span>
+    }
+
+    public void setAVote(boolean aVote) {
+<span class="fc" id="L68">        this.aVote = aVote;</span>
+<span class="fc" id="L69">    }</span>
+
+    public OffsetDateTime getDateVote() {
+<span class="nc" id="L72">        return dateVote;</span>
+    }
+
+    public void setDateVote(OffsetDateTime dateVote) {
+<span class="fc" id="L76">        this.dateVote = dateVote;</span>
+<span class="fc" id="L77">    }</span>
+
+    public String getMotifIneligibilite() {
+<span class="nc" id="L80">        return motifIneligibilite;</span>
+    }
+
+    public void setMotifIneligibilite(String motifIneligibilite) {
+<span class="fc" id="L84">        this.motifIneligibilite = motifIneligibilite;</span>
+<span class="fc" id="L85">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

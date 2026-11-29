@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SecurityConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.security</a> &gt; <span class="el_source">SecurityConfig.java</span></div><h1>SecurityConfig.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.security;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.Arrays;
+import java.util.List;
+
+@Configuration
+@EnableWebSecurity
+@EnableMethodSecurity
+public class SecurityConfig {
+
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final List&lt;String&gt; allowedOrigins;
+
+    public SecurityConfig(
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+<span class="fc" id="L33">            @Value(&quot;${app.cors.allowed-origins:http://localhost:4200,http://localhost:8080,https://*.vercel.app,https://vote-uasz-ojy5.vercel.app,https://vote-uasz-git-main-real-cheikh.vercel.app}&quot;) String[] allowedOrigins) {</span>
+<span class="fc" id="L34">        this.jwtAuthenticationFilter = jwtAuthenticationFilter;</span>
+<span class="fc" id="L35">        this.allowedOrigins = Arrays.stream(allowedOrigins)</span>
+<span class="fc" id="L36">                .map(String::trim)</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">                .filter(s -&gt; !s.isEmpty())</span>
+<span class="fc" id="L38">                .toList();</span>
+<span class="fc" id="L39">    }</span>
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+<span class="fc" id="L43">        http</span>
+<span class="fc" id="L44">                .csrf(AbstractHttpConfigurer::disable)</span>
+<span class="fc" id="L45">                .cors(cors -&gt; cors.configurationSource(corsConfigurationSource()))</span>
+<span class="fc" id="L46">                .sessionManagement(session -&gt; session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))</span>
+<span class="fc" id="L47">                .authorizeHttpRequests(auth -&gt; auth</span>
+                        // Endpoints publics (authentification, consultation basique, vérification)
+<span class="fc" id="L49">                        .requestMatchers(&quot;/auth/login&quot;, &quot;/auth/refresh&quot;, &quot;/auth/register&quot;).permitAll()</span>
+<span class="fc" id="L50">                        .requestMatchers(HttpMethod.GET, &quot;/elections/public&quot;, &quot;/elections/public/**&quot;).permitAll()</span>
+<span class="fc" id="L51">                        .requestMatchers(HttpMethod.GET, &quot;/candidacies/public&quot;, &quot;/candidacies/public/**&quot;).permitAll()</span>
+<span class="fc" id="L52">                        .requestMatchers(HttpMethod.GET, &quot;/candidacies/documents/file/**&quot;).permitAll()</span>
+<span class="fc" id="L53">                        .requestMatchers(HttpMethod.GET, &quot;/campaigns/candidacy/**&quot;).permitAll()</span>
+<span class="fc" id="L54">                        .requestMatchers(HttpMethod.GET, &quot;/results/public/**&quot;).permitAll()</span>
+<span class="fc" id="L55">                        .requestMatchers(HttpMethod.GET, &quot;/voting/verify-receipt/**&quot;).permitAll()</span>
+<span class="fc" id="L56">                        .requestMatchers(HttpMethod.GET, &quot;/reports/election/*/pdf&quot;, &quot;/reports/election/**&quot;, &quot;/reports/verify/**&quot;).permitAll()</span>
+
+                        // Documentation OpenAPI / Swagger UI
+<span class="fc" id="L59">                        .requestMatchers(&quot;/v3/api-docs/**&quot;, &quot;/swagger-ui/**&quot;, &quot;/swagger-ui.html&quot;).permitAll()</span>
+
+                        // Actuator (santé du service)
+<span class="fc" id="L62">                        .requestMatchers(&quot;/actuator/**&quot;, &quot;/actuator/health&quot;, &quot;/actuator/info&quot;).permitAll()</span>
+
+                        // WebSocket STOMP
+<span class="fc" id="L65">                        .requestMatchers(&quot;/ws/**&quot;).permitAll()</span>
+
+                        // Endpoints d'administration globale
+<span class="fc" id="L68">                        .requestMatchers(&quot;/admin/**&quot;, &quot;/audit/**&quot;).hasRole(&quot;SUPER_ADMIN_ELECTORAL&quot;)</span>
+
+                        // Endpoints Commission Électorale
+<span class="fc" id="L71">                        .requestMatchers(&quot;/elections/manage/**&quot;, &quot;/candidacies/review/**&quot;, &quot;/results/count/**&quot;, &quot;/results/publish/**&quot;, &quot;/reports/generate/**&quot;)</span>
+<span class="fc" id="L72">                        .hasAnyRole(&quot;COMMISSION_ELECTORALE&quot;, &quot;SUPER_ADMIN_ELECTORAL&quot;)</span>
+
+                        // Candidats (gestion de leur dossier et campagne)
+<span class="fc" id="L75">                        .requestMatchers(&quot;/candidacies/apply&quot;, &quot;/candidacies/my&quot;, &quot;/candidacies/my/**&quot;, &quot;/campaigns/my/**&quot;, &quot;/candidacies/open-elections&quot;)</span>
+<span class="fc" id="L76">                        .hasAnyRole(&quot;CANDIDAT&quot;, &quot;ELECTEUR&quot;, &quot;COMMISSION_ELECTORALE&quot;, &quot;SUPER_ADMIN_ELECTORAL&quot;)</span>
+
+                        // Tous les autres endpoints requièrent une authentification valide
+<span class="fc" id="L79">                        .anyRequest().authenticated()</span>
+                )
+<span class="fc" id="L81">                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);</span>
+
+<span class="fc" id="L83">        return http.build();</span>
+    }
+
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
+<span class="fc" id="L88">        return configuration.getAuthenticationManager();</span>
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+<span class="fc" id="L93">        CorsConfiguration configuration = new CorsConfiguration();</span>
+<span class="fc" id="L94">        configuration.setAllowedOriginPatterns(this.allowedOrigins);</span>
+<span class="fc" id="L95">        configuration.setAllowedMethods(List.of(&quot;GET&quot;, &quot;POST&quot;, &quot;PUT&quot;, &quot;PATCH&quot;, &quot;DELETE&quot;, &quot;OPTIONS&quot;));</span>
+<span class="fc" id="L96">        configuration.setAllowedHeaders(List.of(&quot;Authorization&quot;, &quot;Content-Type&quot;, &quot;Accept&quot;, &quot;X-Requested-With&quot;, &quot;Origin&quot;, &quot;Access-Control-Request-Method&quot;, &quot;Access-Control-Request-Headers&quot;));</span>
+<span class="fc" id="L97">        configuration.setExposedHeaders(List.of(&quot;Authorization&quot;));</span>
+<span class="fc" id="L98">        configuration.setAllowCredentials(true);</span>
+<span class="fc" id="L99">        configuration.setMaxAge(3600L);</span>
+
+<span class="fc" id="L101">        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();</span>
+<span class="fc" id="L102">        source.registerCorsConfiguration(&quot;/**&quot;, configuration);</span>
+<span class="fc" id="L103">        return source;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
