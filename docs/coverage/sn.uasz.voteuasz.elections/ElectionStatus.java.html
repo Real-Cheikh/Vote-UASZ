@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ElectionStatus.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.elections</a> &gt; <span class="el_source">ElectionStatus.java</span></div><h1>ElectionStatus.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.elections;
+
+<span class="fc" id="L3">public enum ElectionStatus {</span>
+<span class="fc" id="L4">    DRAFT,</span>
+<span class="fc" id="L5">    CANDIDATURES_OPEN,</span>
+<span class="fc" id="L6">    CANDIDATURES_CLOSED,</span>
+<span class="fc" id="L7">    VALIDATION,</span>
+<span class="fc" id="L8">    READY_TO_VOTE,</span>
+<span class="fc" id="L9">    VOTING_OPEN,</span>
+<span class="fc" id="L10">    VOTING_CLOSED,</span>
+<span class="fc" id="L11">    COUNTING,</span>
+<span class="fc" id="L12">    RESULTS_PUBLISHED,</span>
+<span class="fc" id="L13">    ARCHIVED;</span>
+
+    public boolean canTransitionTo(ElectionStatus next) {
+<span class="pc bpc" id="L16" title="4 of 10 branches missed.">        return switch (this) {</span>
+<span class="pc bpc" id="L17" title="3 of 4 branches missed.">            case DRAFT -&gt; next == CANDIDATURES_OPEN || next == READY_TO_VOTE;</span>
+<span class="fc bfc" id="L18" title="All 2 branches covered.">            case CANDIDATURES_OPEN -&gt; next == CANDIDATURES_CLOSED;</span>
+<span class="pc bpc" id="L19" title="1 of 2 branches missed.">            case CANDIDATURES_CLOSED -&gt; next == VALIDATION;</span>
+<span class="pc bpc" id="L20" title="3 of 4 branches missed.">            case VALIDATION -&gt; next == READY_TO_VOTE || next == CANDIDATURES_OPEN;</span>
+<span class="pc bpc" id="L21" title="1 of 4 branches missed.">            case READY_TO_VOTE -&gt; next == VOTING_OPEN || next == CANDIDATURES_OPEN;</span>
+<span class="pc bpc" id="L22" title="2 of 4 branches missed.">            case VOTING_OPEN -&gt; next == VOTING_CLOSED || next == CANDIDATURES_OPEN;</span>
+<span class="nc bnc" id="L23" title="All 2 branches missed.">            case VOTING_CLOSED -&gt; next == COUNTING;</span>
+<span class="nc bnc" id="L24" title="All 2 branches missed.">            case COUNTING -&gt; next == RESULTS_PUBLISHED;</span>
+<span class="nc bnc" id="L25" title="All 2 branches missed.">            case RESULTS_PUBLISHED -&gt; next == ARCHIVED;</span>
+<span class="nc" id="L26">            case ARCHIVED -&gt; false;</span>
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

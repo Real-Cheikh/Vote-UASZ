@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VotingController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.voting</a> &gt; <span class="el_source">VotingController.java</span></div><h1>VotingController.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.voting;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import sn.uasz.voteuasz.common.ApiResponse;
+
+@RestController
+@RequestMapping(&quot;/voting&quot;)
+@Tag(name = &quot;Vote Électronique Sécurisé&quot;, description = &quot;Procédures de vote anonyme, émission d'autorisations uniques et vérification de reçus&quot;)
+public class VotingController {
+
+    private final VotingService votingService;
+
+<span class="fc" id="L17">    public VotingController(VotingService votingService) {</span>
+<span class="fc" id="L18">        this.votingService = votingService;</span>
+<span class="fc" id="L19">    }</span>
+
+    @PostMapping(&quot;/request-token&quot;)
+    @Operation(summary = &quot;Étape 1 : Obtenir un jeton d'autorisation de vote anonyme après vérification OTP&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;VoteAuthorizationResponseDto&gt;&gt; requestVoteToken(
+            @Valid @RequestBody VoteAuthorizationRequestDto requestDto) {
+<span class="nc" id="L25">        VoteAuthorizationResponseDto response = votingService.requestVoteAuthorization(requestDto);</span>
+<span class="nc" id="L26">        return ResponseEntity.ok(ApiResponse.ok(&quot;Jeton de vote anonyme délivré&quot;, response));</span>
+    }
+
+    @PostMapping(&quot;/cast-ballot&quot;)
+    @Operation(summary = &quot;Étape 2 : Déposer son bulletin dans l'urne électronique avec le jeton d'autorisation&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;VoteReceiptDto&gt;&gt; castBallot(
+            @Valid @RequestBody CastBallotDto ballotDto) {
+<span class="nc" id="L33">        VoteReceiptDto receipt = votingService.castBallot(ballotDto);</span>
+<span class="nc" id="L34">        return ResponseEntity.ok(ApiResponse.ok(&quot;Bulletin déposé et scellé avec succès&quot;, receipt));</span>
+    }
+
+    @GetMapping(&quot;/verify-receipt/{receiptHash}&quot;)
+    @Operation(summary = &quot;Vérification publique de la présence d'un bulletin dans l'urne à partir de son reçu&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;ReceiptVerificationDto&gt;&gt; verifyReceipt(
+            @PathVariable String receiptHash) {
+<span class="nc" id="L41">        ReceiptVerificationDto result = votingService.verifyReceipt(receiptHash);</span>
+<span class="nc" id="L42">        return ResponseEntity.ok(ApiResponse.ok(&quot;Résultat de vérification du reçu&quot;, result));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OtpChallenge.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.otp</a> &gt; <span class="el_source">OtpChallenge.java</span></div><h1>OtpChallenge.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.otp;
+
+import jakarta.persistence.*;
+import sn.uasz.voteuasz.elections.Election;
+import sn.uasz.voteuasz.users.User;
+
+import java.time.OffsetDateTime;
+
+@Entity
+@Table(name = &quot;otp_challenges&quot;)
+public class OtpChallenge {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;user_id&quot;, nullable = false)
+    private User user;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;election_id&quot;, nullable = false)
+    private Election election;
+
+    @Column(name = &quot;code_hache&quot;, nullable = false, length = 255)
+    private String codeHache; // Empreinte SHA-256 ou BCrypt du code OTP : jamais de code en clair dans la BDD !
+
+    @Column(name = &quot;date_expiration&quot;, nullable = false)
+    private OffsetDateTime dateExpiration;
+
+<span class="fc" id="L31">    @Column(name = &quot;tentatives_restantes&quot;, nullable = false)</span>
+    private int tentativesRestantes = 3;
+
+<span class="fc" id="L34">    @Column(nullable = false)</span>
+    private boolean consomme = false;
+
+<span class="fc" id="L37">    @Column(name = &quot;date_creation&quot;, nullable = false, updatable = false)</span>
+<span class="fc" id="L38">    private OffsetDateTime dateCreation = OffsetDateTime.now();</span>
+
+<span class="fc" id="L40">    public OtpChallenge() {</span>
+<span class="fc" id="L41">    }</span>
+
+    public Long getId() {
+<span class="nc" id="L44">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="nc" id="L48">        this.id = id;</span>
+<span class="nc" id="L49">    }</span>
+
+    public User getUser() {
+<span class="nc" id="L52">        return user;</span>
+    }
+
+    public void setUser(User user) {
+<span class="fc" id="L56">        this.user = user;</span>
+<span class="fc" id="L57">    }</span>
+
+    public Election getElection() {
+<span class="nc" id="L60">        return election;</span>
+    }
+
+    public void setElection(Election election) {
+<span class="fc" id="L64">        this.election = election;</span>
+<span class="fc" id="L65">    }</span>
+
+    public String getCodeHache() {
+<span class="fc" id="L68">        return codeHache;</span>
+    }
+
+    public void setCodeHache(String codeHache) {
+<span class="fc" id="L72">        this.codeHache = codeHache;</span>
+<span class="fc" id="L73">    }</span>
+
+    public OffsetDateTime getDateExpiration() {
+<span class="fc" id="L76">        return dateExpiration;</span>
+    }
+
+    public void setDateExpiration(OffsetDateTime dateExpiration) {
+<span class="fc" id="L80">        this.dateExpiration = dateExpiration;</span>
+<span class="fc" id="L81">    }</span>
+
+    public int getTentativesRestantes() {
+<span class="fc" id="L84">        return tentativesRestantes;</span>
+    }
+
+    public void setTentativesRestantes(int tentativesRestantes) {
+<span class="fc" id="L88">        this.tentativesRestantes = tentativesRestantes;</span>
+<span class="fc" id="L89">    }</span>
+
+    public boolean isConsomme() {
+<span class="fc" id="L92">        return consomme;</span>
+    }
+
+    public void setConsomme(boolean consomme) {
+<span class="fc" id="L96">        this.consomme = consomme;</span>
+<span class="fc" id="L97">    }</span>
+
+    public OffsetDateTime getDateCreation() {
+<span class="fc" id="L100">        return dateCreation;</span>
+    }
+
+    public void setDateCreation(OffsetDateTime dateCreation) {
+<span class="fc" id="L104">        this.dateCreation = dateCreation;</span>
+<span class="fc" id="L105">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

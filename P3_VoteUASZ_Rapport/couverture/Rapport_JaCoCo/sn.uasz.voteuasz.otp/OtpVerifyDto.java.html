@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OtpVerifyDto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.otp</a> &gt; <span class="el_source">OtpVerifyDto.java</span></div><h1>OtpVerifyDto.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.otp;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
+public class OtpVerifyDto {
+
+    @NotNull(message = &quot;L'identifiant du scrutin est obligatoire&quot;)
+    private Long electionId;
+
+    @NotBlank(message = &quot;Le code OTP est obligatoire&quot;)
+    @Pattern(regexp = &quot;^[0-9]{6}$&quot;, message = &quot;Le code OTP doit être composé exactement de 6 chiffres&quot;)
+    private String code;
+
+<span class="nc" id="L16">    public OtpVerifyDto() {</span>
+<span class="nc" id="L17">    }</span>
+
+<span class="nc" id="L19">    public OtpVerifyDto(Long electionId, String code) {</span>
+<span class="nc" id="L20">        this.electionId = electionId;</span>
+<span class="nc" id="L21">        this.code = code;</span>
+<span class="nc" id="L22">    }</span>
+
+    public Long getElectionId() {
+<span class="nc" id="L25">        return electionId;</span>
+    }
+
+    public void setElectionId(Long electionId) {
+<span class="nc" id="L29">        this.electionId = electionId;</span>
+<span class="nc" id="L30">    }</span>
+
+    public String getCode() {
+<span class="nc" id="L33">        return code;</span>
+    }
+
+    public void setCode(String code) {
+<span class="nc" id="L37">        this.code = code;</span>
+<span class="nc" id="L38">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

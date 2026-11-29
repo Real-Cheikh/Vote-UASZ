@@ -1,150 +1,265 @@
-# VoteUASZ — Plateforme Officielle de Vote Électronique Sécurisé
-**Université Assane Seck de Ziguinchor (UASZ) — Sénégal**
+# VoteUASZ — Plateforme Électorale Universitaire Sécurisée (Projet P3)
+
+**Université Assane Seck de Ziguinchor (UASZ)**  
+**UFR des Sciences et Technologies — Département Informatique**  
+**Formation :** Licence 3 Informatique (L3 2I) — Année Académique 2025/2026  
+**Enseignant Responsable :** M. Khalifa Gaye  
 
 ---
 
-## 1. Présentation du Projet
-
-**VoteUASZ** est une solution logicielle universitaire d'élection en ligne conçue pour moderniser, sécuriser et fiabiliser les scrutins de l'**Université Assane Seck de Ziguinchor (UASZ)**.
-
-L'application permet d'organiser et de gérer de bout en bout l'ensemble des élections universitaires :
-- **Élections des délégués étudiants** (par UFR, département et promotion).
-- **Élections des directeurs d'UFR et chefs de départements**.
-- **Élections des vice-recteurs et représentants du personnel**.
-- **Scrutins institutionnels configurables**.
-
-### Principes Fondamentaux Respectés
-- **Unicité stricte du vote** : double vote rendu techniquement impossible au niveau transactionnel.
-- **Secret absolu du bulletin** : anonymat garanti par découplage architectural strict (aucune référence à l'identité de l'électeur dans l'urne).
-- **Authentification forte** : mots de passe chiffrés en **Argon2id** et validation à deux facteurs par **code OTP (validité 5 minutes)**.
-- **Traçabilité & Auditabilité** : journal d'audit immuable avec chaînage cryptographique d'intégrité (Hash-chaining SHA-256).
-- **Contrôle dynamique de l'éligibilité** : vérification par règles de collèges côté serveur.
-- **Certification des résultats** : génération automatique d'un **Procès-Verbal officiel au format PDF** scellé par une empreinte SHA-256.
-- **Diffusion en direct** : transmission temps réel des résultats via **WebSocket STOMP**.
-
-> [!NOTE]
-> Il s'agit d'un projet académique rigoureux développé dans l'environnement Google Antigravity. Bien qu'intégrant des protocoles cryptographiques stricts, le système ne doit pas être qualifié de solution de vote étatique sans un audit indépendant préalable.
+### Membres du Groupe (Projet P3)
+1. **Cheikh Abdou Mbacke Ndao** — *Lead Tech & Référent Git*
+2. **Aida Fall Mbengue** — *Lead Frontend Angular & UX*
+3. **Pape Malick Badji** — *Lead Sécurité & Moteur Cryptographique*
+4. **Banel Sall Dione** — *Lead Base de Données & Assurance Qualité*
+5. **Maimouna Badji** — *Lead Documentation & Déploiement Cloud*
 
 ---
 
-## 2. Architecture Technique (Monorepo)
+## 1. Présentation Générale
+
+**VoteUASZ** est une plateforme web moderne et sécurisée conçue spécifiquement pour dématérialiser et fiabiliser l'organisation des scrutins électoraux au sein de l'Université Assane Seck de Ziguinchor :
+- Élections des délégués étudiants (par UFR, département et promotion).
+- Élections des représentants des personnels enseignant et administratif.
+- Scrutins institutionnels universitaires.
+
+### Principes et Garanties Fondamentales
+- **Unicité stricte du vote :** Double émargement rendu impossible au niveau transactionnel (`voted = true`).
+- **Anonymat absolu de l'urne :** Découplage architectural strict entre l'identité de l'électeur (`VoteCredential`) et le bulletin déposé (`Ballot`), rendant impossible tout rapprochement nominatif.
+- **Authentification forte & Mots de passe :** Hachage en **Argon2id** (64 Mo de mémoire, 3 itérations) avec contrôle du domaine institutionnel (`@zig.univ.sn` et `@uasz.sn`).
+- **Validation à deux facteurs (OTP) :** Code OTP à 6 chiffres émis lors de l'accès à l'isoloir, validité de 300 s (5 min), maximum 3 tentatives, signature HMAC-SHA256 en base.
+- **Journal d'audit immuable :** Chaînage cryptographique SHA-256 (*Hash-chaining*) de chaque événement électoral sensible.
+- **Procès-verbal officiel certifié :** Génération automatique d'un rapport PDF scellé par une empreinte d'intégrité SHA-256 dès la clôture et la publication du dépouillement.
+- **Diffusion temps réel :** Transmission en direct des résultats électoraux via **WebSocket STOMP**.
+
+---
+
+## 2. Architecture Technique
+
+Le projet est structuré sous forme de monorepo :
 
 ```
 VoteUASZ/
-├── backend/                  # API REST Spring Boot 3.3.5 (Java 21 LTS)
+├── backend/                  # API REST Spring Boot 3.3.5 (Java 21 LTS, Spring Security, Flyway, OpenPDF)
 │   ├── src/main/java/sn/uasz/voteuasz/
-│   │   ├── auth/             # Connexion, JWT, renouvellement
-│   │   ├── users/            # Utilisateurs et profils UASZ
-│   │   ├── roles/            # Rôles (Super Admin, Commission, Candidat, Électeur)
-│   │   ├── colleges/         # Collèges électoraux (UFR, départements)
-│   │   ├── elections/        # Scrutins, cycle de vie et règles
-│   │   ├── candidacies/      # Dépôt, pièces justificatives, validation
-│   │   ├── campaigns/        # Programmes électoraux et médias
-│   │   ├── eligibility/      # Registre et contrôle d'éligibilité
-│   │   ├── otp/              # Codes OTP temporaires à usage unique
-│   │   ├── voting/           # Moteur de vote anonymisé (VoteCredential, Ballots)
-│   │   ├── results/          # Dépouillement et diffusion WebSocket
-│   │   ├── reports/          # Procès-verbaux PDF certifiés (OpenPDF)
-│   │   ├── complaints/       # Contentieux et réclamations
-│   │   ├── audit/            # Journal d'audit chaîné
-│   │   ├── config/           # OpenAPI Swagger, WebSocket STOMP
-│   │   └── security/         # Filtre JWT, Argon2id, bootstrapping admin
-│   ├── src/main/resources/db/migration/ # Migrations versionnées Flyway
-│   ├── pom.xml               # Configuration Maven
-│   └── Dockerfile            # Image Docker multi-stage Java 21
-├── frontend/                 # Application Web Responsive Angular & PWA
-├── docs/                     # Spécifications, sécurité, déploiement & UML
-│   ├── architecture.md
-│   ├── security.md
-│   ├── deployment.md
-│   └── uml/
-├── compose.yaml              # Orchestration Docker Compose locale
+│   │   ├── auth/             # Connexion, JWT, renouvellement de session
+│   │   ├── users/            # Gestion des comptes utilisateurs universitaires
+│   │   ├── roles/            # Contrôle d'accès RBAC (Admin, Commission, Candidat, Électeur)
+│   │   ├── colleges/         # Collèges électoraux (UFR, départements, filières)
+│   │   ├── elections/        # Gestion des scrutins, cycles de vie (DRAFT -> PUBLISHED)
+│   │   ├── candidacies/      # Dépôt et validation des candidatures et pièces jointes
+│   │   ├── campaigns/        # Programmes électoraux des candidats
+│   │   ├── eligibility/      # Calcul dynamique d'éligibilité des électeurs
+│   │   ├── otp/              # Service de génération et validation OTP HMAC-SHA256
+│   │   ├── voting/           # Moteur d'isoloir électronique et urne anonymisée
+│   │   ├── results/          # Dépouillement automatisé et diffusion WebSocket
+│   │   ├── reports/          # Génération du Procès-Verbal officiel en PDF scellé
+│   │   ├── complaints/       # Gestion des contentieux électoraux
+│   │   ├── audit/            # Journal d'audit avec chaînage cryptographique
+│   │   ├── config/           # OpenAPI Swagger, WebSocket STOMP, CORS
+│   │   └── security/         # Filtres JWT, Argon2id, Bootstrapping administrateur
+│   ├── src/main/resources/db/migration/ # Migrations versionnées Flyway (V1 à V7)
+│   ├── pom.xml               # Configuration Maven et plugins JaCoCo
+│   └── Dockerfile            # Image multi-stage Docker Java 21
+├── frontend/                 # Application Web Responsive Angular 21 & PWA (HTML5, SCSS, Chart.js)
+│   ├── src/app/              # Composants, services, guards et intercepteurs JWT
+│   ├── package.json          # Dépendances npm et scripts de tests Vitest
+│   └── Dockerfile            # Image multi-stage Nginx
+├── docs/                     # Documentation académique et livrables
+│   ├── coverage/             # Export versionné du rapport JaCoCo HTML (docs/coverage/index.html)
+│   ├── uml/                  # Diagrammes UML (Cas d'utilisation, Classes, Séquences, Architecture)
+│   ├── screenshots/          # Captures d'écran commentées du parcours électoral
+│   ├── architecture.md       # Spécification détaillée de l'architecture logicielle
+│   ├── security.md           # Analyse des vecteurs de sécurité et cryptographie
+│   └── deployment.md         # Procédures de déploiement Cloud (Railway & Vercel)
+├── compose.yaml              # Déploiement multi-conteneurs Docker Compose
 ├── .env.example              # Gabarit des variables d'environnement
-└── README.md
+├── README.md                 # Documentation d'accueil et d'évaluation (Livrable 2)
+├── P3_VoteUASZ_Rapport.pdf   # Rapport technique officiel final (Livrable 6)
+└── P3_VoteUASZ_Rapport.md    # Source Markdown modifiable du rapport
 ```
 
 ---
 
-## 3. Prérequis et Outils Requis
+## 3. Prérequis Système
 
-- **Java JDK 21 LTS** (`Eclipse Temurin` ou `Oracle JDK 21`).
-- **Apache Maven 3.9+** (ou utilisation directe du wrapper `./mvnw` inclus).
-- **Node.js v20+** ou **v24 LTS** avec **npm**.
-- **PostgreSQL 16** (ou conteneur Docker).
-- **Docker & Docker Compose** (recommandé pour l'environnement complet).
+Pour compiler, exécuter ou tester la plateforme en local :
+- **Java Development Kit (JDK) :** Version **21 LTS** (`Eclipse Temurin 21` ou `Oracle JDK 21`).
+- **Apache Maven :** Version **3.9+** (le wrapper `./mvnw` ou `mvnw.cmd` est inclus à la racine du backend).
+- **Node.js :** Version **20.x LTS** ou **22.x LTS** avec **npm 10+**.
+- **PostgreSQL :** Version **16+** (si exécution locale hors conteneur).
+- **Docker & Docker Compose :** Recommandé pour démarrer l'ensemble des composants en moins de 5 minutes.
+- **Navigateur Web :** Chrome, Firefox, Edge ou Safari (support Desktop et Mobile Responsive).
 
 ---
 
-## 4. Démarrage Rapide
+## 4. Démarrage Rapide (< 5 minutes)
 
-### Option A : Avec Docker Compose (Recommandé)
+### Méthode 1 : Démarrage Clé en Main avec Docker Compose (Recommandé)
+
+Cette méthode installe et interconnecte automatiquement la base de données PostgreSQL 16, l'API REST Spring Boot 3 et l'interface Web Angular.
 
 ```powershell
-# Démarrer PostgreSQL, le Backend et le Frontend en une seule commande
+# 1. Cloner le dépôt et se placer dans le projet
+git clone https://github.com/CheikhAbdouMbackeNdao/VoteUASZ.git
+cd "Vote UASZ"
+
+# 2. Copier le fichier des variables d'environnement
+cp .env.example .env
+
+# 3. Démarrer l'ensemble des services en arrière-plan
 docker compose up -d --build
 ```
-- Frontend : `http://localhost:4200`
-- Backend API : `http://localhost:8080/api/v1`
-- Swagger UI : `http://localhost:8080/api/v1/swagger-ui.html`
 
-### Option B : Exécution Manuelle du Backend
+**Accès aux services locaux :**
+- **Interface Web Électeur & Admin :** [http://localhost:4200](http://localhost:4200)
+- **API REST Backend :** [http://localhost:8080/api/v1](http://localhost:8080/api/v1)
+- **Documentation Swagger UI :** [http://localhost:8080/api/v1/swagger-ui.html](http://localhost:8080/api/v1/swagger-ui.html)
+- **Base de données PostgreSQL :** `localhost:5432` (Base : `voteuasz_db`, User : `voteuasz_user`)
 
+Pour arrêter l'environnement :
+```powershell
+docker compose down
+```
+
+---
+
+### Méthode 2 : Démarrage Manuel Composant par Composant
+
+#### Étape A : Base de données PostgreSQL
+Assurez-vous qu'un serveur PostgreSQL 16 est actif sur le port 5432 avec une base nommée `voteuasz_db` :
+```sql
+CREATE DATABASE voteuasz_db;
+CREATE USER voteuasz_user WITH ENCRYPTED PASSWORD 'YOUR_DB_PASSWORD_HERE';
+GRANT ALL PRIVILEGES ON DATABASE voteuasz_db TO voteuasz_user;
+```
+
+#### Étape B : Démarrage du Backend Spring Boot
 ```powershell
 cd backend
-# Exécuter l'application avec le profil de développement
+# Sous Windows :
 .\mvnw.cmd spring-boot:run
+# Sous Linux / macOS :
+./mvnw spring-boot:run
 ```
+*Le backend s'initialise sur le port `8080` et exécute automatiquement les migrations Flyway.*
+
+#### Étape C : Démarrage du Frontend Angular
+Dans un second terminal :
+```powershell
+cd frontend
+npm install
+npm start
+```
+*L'application cliente est accessible sur `http://localhost:4200` avec rechargement à chaud.*
 
 ---
 
-## 5. Compte Administrateur Initial (Bootstrap)
+## 5. Configuration des Variables d'Environnement
 
-Au premier démarrage, le système génère automatiquement le premier compte Super-Administrateur conformément aux variables d'environnement configurées :
+Un fichier `.env.example` est présent à la racine du projet. En production ou en environnement de développement local, les variables suivantes pilotent l'exécution (les secrets réels sont injectés via l'environnement d'exécution) :
 
-- **Email** : `admin.electoral@uasz.sn`
-- **Mot de passe** : `AdminUasz2026!Securise` (haché en Argon2id)
-- **Rôles** : `ROLE_SUPER_ADMIN_ELECTORAL`, `ROLE_COMMISSION_ELECTORALE`
-
-> [!WARNING]
-> En environnement de production, changez impérativement la variable `INITIAL_ADMIN_PASSWORD` dans votre fichier `.env` ou les paramètres de déploiement cloud avant le premier lancement !
+| Variable | Description | Gabarit / Exemple Sécurisé |
+| :--- | :--- | :--- |
+| `SPRING_DATASOURCE_URL` | URL de connexion JDBC vers PostgreSQL | `jdbc:postgresql://localhost:5432/voteuasz_db` |
+| `SPRING_DATASOURCE_USERNAME`| Utilisateur de la base de données | `voteuasz_user` |
+| `SPRING_DATASOURCE_PASSWORD`| Mot de passe de la base de données | `YOUR_DB_PASSWORD_HERE` |
+| `JWT_SECRET` | Clé secrète hexadécimale SHA-256 pour signature JWT | `YOUR_JWT_SECRET_KEY_MIN_64_HEX_HERE` |
+| `JWT_EXPIRATION_MS` | Durée de validité du jeton d'accès (ms) | `900000` (15 minutes) |
+| `JWT_REFRESH_EXPIRATION_MS`| Durée de validité du jeton de rafraîchissement | `86400000` (24 heures) |
+| `OTP_EXPIRATION_SECONDS` | Durée de vie du code OTP dans l'isoloir | `300` (5 minutes) |
+| `OTP_MAX_ATTEMPTS` | Nombre maximal de tentatives de saisie OTP | `3` |
+| `INITIAL_ADMIN_EMAIL` | Email de l'administrateur initial au bootstrap | `admin.electoral@uasz.sn` |
+| `INITIAL_ADMIN_PASSWORD` | Mot de passe administrateur initial | `YOUR_INITIAL_ADMIN_PASSWORD_HERE` |
+| `CORS_ALLOWED_ORIGINS` | Origines autorisées pour les requêtes cross-domain | `http://localhost:4200,https://*.vercel.app` |
+| `BACKEND_PUBLIC_URL` | URL publique du backend pour le client web | `https://vote-uasz-production.up.railway.app` |
 
 ---
 
-## 6. Documentation des Endpoints REST (OpenAPI 3 / Swagger)
+## 6. Comptes d'Évaluation & Démonstration
 
-L'API est entièrement interactive et testable via l'interface Swagger UI :
-- **URL locale** : `http://localhost:8080/api/v1/swagger-ui.html`
-- **Spécification JSON OpenAPI** : `http://localhost:8080/api/v1/v3/api-docs`
+Pour tester les différents rôles utilisateurs en soutenance ou évaluation académique, les profils institutionnels suivants sont prévus. Conformément aux bonnes pratiques de sécurité et pour éviter la divulgation de secrets sur un dépôt public, les mots de passe sont configurés dans le fichier `.env` local ou fournis dans la fiche d'évaluation :
+
+| Rôle Utilisateur | Adresse Email Institutionnelle | Mot de Passe (Défini en local / Éval) | Profil & Scénario de Test |
+| :--- | :--- | :--- | :--- |
+| **Super Administrateur** | `admin.electoral@uasz.sn` | *Défini dans `.env` (`INITIAL_ADMIN_PASSWORD`)* | Création de scrutins, gestion des collèges, validation des listes |
+| **Commissaire Électoral** | `commission.info@uasz.sn` | *Transmis pour l'évaluation* | Supervision du scrutin, surveillance de l'émargement, publication |
+| **Candidat Électeur** | `candidat.informatique@zig.univ.sn` | *Transmis pour l'évaluation* | Dépôt de candidature, téléversement de profession de foi |
+| **Électeur Test 1 (L3-INFO)** | `etudiant.test1@zig.univ.sn` | *Transmis pour l'évaluation* | Électeur UFR ST, accès à l'isoloir, vote avec code OTP |
+| **Électeur Test 2 (L3-INFO)** | `etudiant.test2@zig.univ.sn` | *Transmis pour l'évaluation* | Deuxième électeur permettant de valider le dépouillement |
+
+> [!NOTE]
+> En environnement de démonstration / test local, le code OTP à 6 chiffres peut être consulté directement dans l'interface de simulation ou dans la console backend si l'envoi de mail SMTP n'est pas configuré.
 
 ---
 
-## 7. Exécution des Tests Automatisés
+## 7. Documentation de l'API REST (Swagger & OpenAPI)
 
-Le projet comprend une suite complète de 21 tests d'intégration et unitaires vérifiant l'ensemble des scénarios critiques :
+L'API VoteUASZ expose une documentation interactive conforme à la norme **OpenAPI 3.0** :
+- **Swagger UI en Production :** [https://vote-uasz-production.up.railway.app/swagger-ui.html](https://vote-uasz-production.up.railway.app/swagger-ui.html)
+- **Spécification OpenAPI JSON :** [https://vote-uasz-production.up.railway.app/v3/api-docs](https://vote-uasz-production.up.railway.app/v3/api-docs)
+- **Swagger UI en Local :** [http://localhost:8080/api/v1/swagger-ui.html](http://localhost:8080/api/v1/swagger-ui.html)
 
+### Principaux Endpoints Documentés
+- `POST /api/v1/auth/register` : Inscription avec contrôle du domaine universitaire UASZ.
+- `POST /api/v1/auth/login` : Authentification et délivrance des tokens JWT + Refresh.
+- `GET /api/v1/elections` : Consultation des scrutins publics ou selon l'éligibilité.
+- `POST /api/v1/candidacies` : Soumission de dossier de candidature avec pièces justificatives multipart.
+- `POST /api/v1/voting/issue-otp` : Émission d'un code OTP sécurisé pour entrer dans l'isoloir.
+- `POST /api/v1/voting/cast` : Dépôt du bulletin chiffré dans l'urne avec émargement atomique irréversible.
+- `GET /api/v1/results/{id}` : Consultation des résultats après clôture officielle du scrutin.
+- `GET /api/v1/reports/election/{id}/pv` : Téléchargement du Procès-Verbal officiel au format PDF scellé.
+- `GET /api/v1/audit/logs` : Consultation du journal d'audit cryptographiquement chaîné (Super Admin).
+
+---
+
+## 8. Tests Automatisés & Couverture de Code (JaCoCo)
+
+Le projet intègre une suite complète de **79 tests automatisés** validant l'ensemble de la logique métier, la sécurité cryptographique et les composants d'interface.
+
+### Exécution des Tests Backend & Couverture JaCoCo
 ```powershell
 cd backend
-.\mvnw.cmd test
+# Lancer les 56 tests Spring Boot et générer le rapport JaCoCo
+.\mvnw.cmd clean test
 ```
+- **Rapport de couverture JaCoCo généré :** `backend/target/site/jacoco/index.html`
+- **Rapport JaCoCo exporté et versionné dans le dépôt :** [`docs/coverage/index.html`](file:///c:/Users/hp/Desktop/Vote%20UASZ/docs/coverage/index.html)
 
-### Scénarios Validés par les Tests
-1. Connexion avec email et mot de passe corrects / incorrects.
-2. Hachage cryptographique **Argon2id**.
-3. Contrôle des autorisations et rôles de sécurité (`SUPER_ADMIN_ELECTORAL`, `COMMISSION_ELECTORALE`, `ELECTEUR`).
-4. Rejet d'accès administratif aux électeurs non autorisés.
-5. Contrôle dynamique de l'éligibilité selon le collège de l'électeur.
-6. Rejet de vote sur scrutin non ouvert ou déjà clôturé.
-7. Génération et vérification d'OTP légitime.
-8. **Expiration stricte de l'OTP après 5 minutes**.
-9. **Rejet strict des codes OTP réutilisés (usage unique)**.
-10. **Blocage après 3 tentatives infructueuses (anti-bruteforce)**.
-11. **Anti-double vote atomique au niveau du registre électoral**.
-12. **Résistance aux requêtes concurrentes (10 threads simultanés -> 1 seul vote accepté)**.
-13. Secret absolu du bulletin (aucune donnée personnelle dans la table des bulletins).
-14. Reçu de vote anonyme avec empreinte cryptographique SHA-256.
-15. Dépouillement exact et intégrité des totaux de suffrages.
-16. Interdiction d'accès aux résultats avant publication officielle.
-17. Génération et signature du **Procès-Verbal officiel PDF**.
-18. Absence de fuite de données sensibles dans les journaux d'audit.
-19. Blocage des téléversements de fichiers malveillants (`.exe`, `.sh`).
-20. Gestion des contestations et décisions motivées.
+**Résultats officiels JaCoCo de la suite de tests :**
+- **Couverture des lignes (Line Coverage) :** **66,47 %** (Supérieure au seuil minimal de 60 % exigé par le cahier des charges).
+- **Couverture des instructions (Instruction Coverage) :** **65,15 %**.
+- **Classes couvertes :** 104 classes métier et techniques.
+- **Taux de succès :** **100 % de réussite** (56/56 tests backend passés, 0 échec, 0 erreur).
+
+### Exécution des Tests Frontend (Vitest)
+```powershell
+cd frontend
+npm test
+```
+- **Résultats :** 4 suites de tests validées avec succès (**23 tests unitaires et composants passés**).
+
+---
+
+## 9. Déploiement en Ligne (Environnement Public)
+
+La solution VoteUASZ est entièrement déployée et accessible publiquement :
+- **Application Web Frontend (Vercel) :** [https://vote-uasz-ojy5.vercel.app](https://vote-uasz-ojy5.vercel.app)
+- **API REST Backend (Railway) :** [https://vote-uasz-production.up.railway.app](https://vote-uasz-production.up.railway.app)
+- **Base de Données Cloud (Supabase PostgreSQL 16) :** Hébergée en région `eu-west-1` avec pooler de sessions.
+
+---
+
+## 10. Synthèse des Livrables Académiques (L3 2I)
+
+Conformément au document officiel *« Consignes, livrables et rapport des projets L3 2I »* de M. Khalifa Gaye :
+
+| Livrable Officiel | Format & Support | Statut & Emplacement dans le Dépôt |
+| :--- | :--- | :--- |
+| **Livrable 1 : Dépôt Git** | Dépôt Git avec branches `main`, `develop`, `feature/*` | Déposé sur GitHub |
+| **Livrable 2 : Fichier README.md** | Markdown complet à la racine du dépôt | Présent (`README.md` racine) |
+| **Livrable 3 : Contrat d'API** | Spécification Swagger / OpenAPI interactive | Accessible en local et en ligne (`/swagger-ui.html`) |
+| **Livrable 4 : Tests & Couverture** | 79 tests automatisés + Rapport JaCoCo &ge; 60% | Tests dans `backend/src/test/` et rapport dans [`docs/coverage/index.html`](file:///c:/Users/hp/Desktop/Vote%20UASZ/docs/coverage/index.html) |
+| **Livrable 5 : Application Déployée** | Hébergement Cloud fonctionnel (Frontend + Backend + DB) | En ligne sur Vercel + Railway + Supabase |
+| **Livrable 6 : Rapport Technique** | Document académique PDF (15 pages) | [`P3_VoteUASZ_Rapport.pdf`](file:///c:/Users/hp/Desktop/Vote%20UASZ/P3_VoteUASZ_Rapport.pdf) |
+| **Livrable 7 : Support de Soutenance** | Présentation synthétique | Prévu pour la soutenance orale |

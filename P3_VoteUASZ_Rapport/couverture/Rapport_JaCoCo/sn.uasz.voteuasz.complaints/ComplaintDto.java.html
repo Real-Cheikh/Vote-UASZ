@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ComplaintDto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.complaints</a> &gt; <span class="el_source">ComplaintDto.java</span></div><h1>ComplaintDto.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.complaints;
+
+import sn.uasz.voteuasz.users.UserDto;
+
+import java.time.OffsetDateTime;
+
+public class ComplaintDto {
+
+    private Long id;
+    private Long electionId;
+    private String electionTitre;
+    private UserDto user;
+    private String objet;
+    private String description;
+    private ComplaintStatus statut;
+    private String reponseCommission;
+    private String piecesJointesUrls;
+    private OffsetDateTime dateDepot;
+    private OffsetDateTime dateTraitement;
+
+<span class="fc" id="L21">    public ComplaintDto() {</span>
+<span class="fc" id="L22">    }</span>
+
+    public static ComplaintDto fromEntity(Complaint c) {
+<span class="fc" id="L25">        ComplaintDto dto = new ComplaintDto();</span>
+<span class="fc" id="L26">        dto.setId(c.getId());</span>
+<span class="pc bpc" id="L27" title="1 of 2 branches missed.">        if (c.getElection() != null) {</span>
+<span class="fc" id="L28">            dto.setElectionId(c.getElection().getId());</span>
+<span class="fc" id="L29">            dto.setElectionTitre(c.getElection().getTitre());</span>
+        }
+<span class="pc bpc" id="L31" title="1 of 2 branches missed.">        if (c.getUser() != null) {</span>
+<span class="fc" id="L32">            dto.setUser(UserDto.fromEntity(c.getUser()));</span>
+        }
+<span class="fc" id="L34">        dto.setObjet(c.getObjet());</span>
+<span class="fc" id="L35">        dto.setDescription(c.getDescription());</span>
+<span class="fc" id="L36">        dto.setStatut(c.getStatut());</span>
+<span class="fc" id="L37">        dto.setReponseCommission(c.getReponseCommission());</span>
+<span class="fc" id="L38">        dto.setPiecesJointesUrls(c.getPiecesJointesUrls());</span>
+<span class="fc" id="L39">        dto.setDateDepot(c.getDateDepot());</span>
+<span class="fc" id="L40">        dto.setDateTraitement(c.getDateTraitement());</span>
+<span class="fc" id="L41">        return dto;</span>
+    }
+
+    public Long getId() {
+<span class="fc" id="L45">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="fc" id="L49">        this.id = id;</span>
+<span class="fc" id="L50">    }</span>
+
+    public Long getElectionId() {
+<span class="nc" id="L53">        return electionId;</span>
+    }
+
+    public void setElectionId(Long electionId) {
+<span class="fc" id="L57">        this.electionId = electionId;</span>
+<span class="fc" id="L58">    }</span>
+
+    public String getElectionTitre() {
+<span class="nc" id="L61">        return electionTitre;</span>
+    }
+
+    public void setElectionTitre(String electionTitre) {
+<span class="fc" id="L65">        this.electionTitre = electionTitre;</span>
+<span class="fc" id="L66">    }</span>
+
+    public UserDto getUser() {
+<span class="fc" id="L69">        return user;</span>
+    }
+
+    public void setUser(UserDto user) {
+<span class="fc" id="L73">        this.user = user;</span>
+<span class="fc" id="L74">    }</span>
+
+    public String getObjet() {
+<span class="fc" id="L77">        return objet;</span>
+    }
+
+    public void setObjet(String objet) {
+<span class="fc" id="L81">        this.objet = objet;</span>
+<span class="fc" id="L82">    }</span>
+
+    public String getDescription() {
+<span class="nc" id="L85">        return description;</span>
+    }
+
+    public void setDescription(String description) {
+<span class="fc" id="L89">        this.description = description;</span>
+<span class="fc" id="L90">    }</span>
+
+    public ComplaintStatus getStatut() {
+<span class="fc" id="L93">        return statut;</span>
+    }
+
+    public void setStatut(ComplaintStatus statut) {
+<span class="fc" id="L97">        this.statut = statut;</span>
+<span class="fc" id="L98">    }</span>
+
+    public String getReponseCommission() {
+<span class="fc" id="L101">        return reponseCommission;</span>
+    }
+
+    public void setReponseCommission(String reponseCommission) {
+<span class="fc" id="L105">        this.reponseCommission = reponseCommission;</span>
+<span class="fc" id="L106">    }</span>
+
+    public String getPiecesJointesUrls() {
+<span class="nc" id="L109">        return piecesJointesUrls;</span>
+    }
+
+    public void setPiecesJointesUrls(String piecesJointesUrls) {
+<span class="fc" id="L113">        this.piecesJointesUrls = piecesJointesUrls;</span>
+<span class="fc" id="L114">    }</span>
+
+    public OffsetDateTime getDateDepot() {
+<span class="nc" id="L117">        return dateDepot;</span>
+    }
+
+    public void setDateDepot(OffsetDateTime dateDepot) {
+<span class="fc" id="L121">        this.dateDepot = dateDepot;</span>
+<span class="fc" id="L122">    }</span>
+
+    public OffsetDateTime getDateTraitement() {
+<span class="fc" id="L125">        return dateTraitement;</span>
+    }
+
+    public void setDateTraitement(OffsetDateTime dateTraitement) {
+<span class="fc" id="L129">        this.dateTraitement = dateTraitement;</span>
+<span class="fc" id="L130">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

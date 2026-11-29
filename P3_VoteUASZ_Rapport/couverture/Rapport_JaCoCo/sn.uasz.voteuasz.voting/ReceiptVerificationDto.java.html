@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReceiptVerificationDto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.voting</a> &gt; <span class="el_source">ReceiptVerificationDto.java</span></div><h1>ReceiptVerificationDto.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.voting;
+
+import java.time.OffsetDateTime;
+
+public class ReceiptVerificationDto {
+
+    private boolean valide;
+    private String recuVoteHash;
+    private Long electionId;
+    private String electionTitre;
+    private OffsetDateTime dateEnregistrement;
+    private String message;
+
+<span class="nc" id="L14">    public ReceiptVerificationDto() {</span>
+<span class="nc" id="L15">    }</span>
+
+<span class="fc" id="L17">    public ReceiptVerificationDto(boolean valide, String recuVoteHash, Long electionId, String electionTitre, OffsetDateTime dateEnregistrement, String message) {</span>
+<span class="fc" id="L18">        this.valide = valide;</span>
+<span class="fc" id="L19">        this.recuVoteHash = recuVoteHash;</span>
+<span class="fc" id="L20">        this.electionId = electionId;</span>
+<span class="fc" id="L21">        this.electionTitre = electionTitre;</span>
+<span class="fc" id="L22">        this.dateEnregistrement = dateEnregistrement;</span>
+<span class="fc" id="L23">        this.message = message;</span>
+<span class="fc" id="L24">    }</span>
+
+    public boolean isValide() {
+<span class="fc" id="L27">        return valide;</span>
+    }
+
+    public void setValide(boolean valide) {
+<span class="nc" id="L31">        this.valide = valide;</span>
+<span class="nc" id="L32">    }</span>
+
+    public String getRecuVoteHash() {
+<span class="nc" id="L35">        return recuVoteHash;</span>
+    }
+
+    public void setRecuVoteHash(String recuVoteHash) {
+<span class="nc" id="L39">        this.recuVoteHash = recuVoteHash;</span>
+<span class="nc" id="L40">    }</span>
+
+    public Long getElectionId() {
+<span class="nc" id="L43">        return electionId;</span>
+    }
+
+    public void setElectionId(Long electionId) {
+<span class="nc" id="L47">        this.electionId = electionId;</span>
+<span class="nc" id="L48">    }</span>
+
+    public String getElectionTitre() {
+<span class="fc" id="L51">        return electionTitre;</span>
+    }
+
+    public void setElectionTitre(String electionTitre) {
+<span class="nc" id="L55">        this.electionTitre = electionTitre;</span>
+<span class="nc" id="L56">    }</span>
+
+    public OffsetDateTime getDateEnregistrement() {
+<span class="fc" id="L59">        return dateEnregistrement;</span>
+    }
+
+    public void setDateEnregistrement(OffsetDateTime dateEnregistrement) {
+<span class="nc" id="L63">        this.dateEnregistrement = dateEnregistrement;</span>
+<span class="nc" id="L64">    }</span>
+
+    public String getMessage() {
+<span class="fc" id="L67">        return message;</span>
+    }
+
+    public void setMessage(String message) {
+<span class="nc" id="L71">        this.message = message;</span>
+<span class="nc" id="L72">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuditService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.audit</a> &gt; <span class="el_source">AuditService.java</span></div><h1>AuditService.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.audit;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.OffsetDateTime;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class AuditService {
+
+<span class="fc" id="L24">    private static final Logger log = LoggerFactory.getLogger(AuditService.class);</span>
+
+    private final AuditRepository auditRepository;
+
+<span class="fc" id="L28">    public AuditService(AuditRepository auditRepository) {</span>
+<span class="fc" id="L29">        this.auditRepository = auditRepository;</span>
+<span class="fc" id="L30">    }</span>
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public synchronized AuditEvent logEvent(String eventType, String details, Long electionId, String resultat) {
+        try {
+<span class="fc" id="L35">            String actor = getEffectiveActor();</span>
+<span class="fc" id="L36">            String uuid = UUID.randomUUID().toString();</span>
+<span class="fc" id="L37">            OffsetDateTime now = OffsetDateTime.now();</span>
+
+            // Calcul du chaînage cryptographique avec le hash précédent
+<span class="fc" id="L40">            String previousHash = auditRepository.findLastEvent()</span>
+<span class="fc" id="L41">                    .map(AuditEvent::getEmpreinteChaine)</span>
+<span class="fc" id="L42">                    .orElse(&quot;0000000000000000000000000000000000000000000000000000000000000000&quot;);</span>
+
+<span class="fc" id="L44">            String contentToHash = previousHash + &quot;|&quot; + uuid + &quot;|&quot; + eventType + &quot;|&quot; + actor + &quot;|&quot; + now.toString();</span>
+<span class="fc" id="L45">            String chainHash = computeSha256(contentToHash);</span>
+
+<span class="fc" id="L47">            AuditEvent event = new AuditEvent();</span>
+<span class="fc" id="L48">            event.setEventUuid(uuid);</span>
+<span class="fc" id="L49">            event.setHorodatage(now);</span>
+<span class="fc" id="L50">            event.setEventType(eventType);</span>
+<span class="fc" id="L51">            event.setActeur(actor);</span>
+<span class="fc" id="L52">            event.setElectionId(electionId);</span>
+<span class="fc" id="L53">            event.setResultat(resultat);</span>
+<span class="fc" id="L54">            event.setDetails(details);</span>
+<span class="fc" id="L55">            event.setCorrelationId(UUID.randomUUID().toString().substring(0, 8));</span>
+<span class="fc" id="L56">            event.setEmpreinteChaine(chainHash);</span>
+
+<span class="fc" id="L58">            AuditEvent saved = auditRepository.save(event);</span>
+<span class="fc" id="L59">            log.info(&quot;Audit [{}] {} par {} - Statut: {}&quot;, eventType, details, actor, resultat);</span>
+<span class="fc" id="L60">            return saved;</span>
+<span class="nc" id="L61">        } catch (Exception e) {</span>
+<span class="nc" id="L62">            log.error(&quot;Échec lors de l'enregistrement de l'événement d'audit : {}&quot;, e.getMessage(), e);</span>
+<span class="nc" id="L63">            return null;</span>
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Page&lt;AuditEvent&gt; getEvents(Pageable pageable) {
+<span class="nc" id="L69">        return auditRepository.findAllByOrderByHorodatageDesc(pageable);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;AuditEvent&gt; getEventsByElection(Long electionId) {
+<span class="fc" id="L74">        return auditRepository.findByElectionIdOrderByHorodatageDesc(electionId);</span>
+    }
+
+    private String getEffectiveActor() {
+<span class="fc" id="L78">        Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="pc bpc" id="L79" title="2 of 6 branches missed.">        if (auth != null &amp;&amp; auth.isAuthenticated() &amp;&amp; !auth.getName().equals(&quot;anonymousUser&quot;)) {</span>
+<span class="fc" id="L80">            return auth.getName();</span>
+        }
+<span class="fc" id="L82">        return &quot;SYSTEM&quot;;</span>
+    }
+
+    private String computeSha256(String input) {
+        try {
+<span class="fc" id="L87">            MessageDigest digest = MessageDigest.getInstance(&quot;SHA-256&quot;);</span>
+<span class="fc" id="L88">            byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc" id="L89">            return HexFormat.of().formatHex(hash);</span>
+<span class="nc" id="L90">        } catch (NoSuchAlgorithmException e) {</span>
+<span class="nc" id="L91">            throw new RuntimeException(&quot;SHA-256 non disponible&quot;, e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

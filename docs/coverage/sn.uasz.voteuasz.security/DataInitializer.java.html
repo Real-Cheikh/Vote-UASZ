@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DataInitializer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.security</a> &gt; <span class="el_source">DataInitializer.java</span></div><h1>DataInitializer.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.security;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+import sn.uasz.voteuasz.roles.Role;
+import sn.uasz.voteuasz.roles.RoleName;
+import sn.uasz.voteuasz.roles.RoleRepository;
+import sn.uasz.voteuasz.users.User;
+import sn.uasz.voteuasz.users.UserCategory;
+import sn.uasz.voteuasz.users.UserRepository;
+import sn.uasz.voteuasz.users.UserService;
+
+import java.util.Set;
+
+@Component
+public class DataInitializer implements CommandLineRunner {
+
+<span class="fc" id="L23">    private static final Logger log = LoggerFactory.getLogger(DataInitializer.class);</span>
+
+    private final RoleRepository roleRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final UserService userService;
+
+    @Value(&quot;${app.security.initial-admin.email:admin.electoral@uasz.sn}&quot;)
+    private String adminEmail;
+
+    @Value(&quot;${app.security.initial-admin.password:AdminUasz2026!Securise}&quot;)
+    private String adminPassword;
+
+    @Value(&quot;${app.security.initial-admin.nom:Super Admin}&quot;)
+    private String adminNom;
+
+    @Value(&quot;${app.security.initial-admin.prenom:Commission UASZ}&quot;)
+    private String adminPrenom;
+
+    public DataInitializer(RoleRepository roleRepository,
+                           UserRepository userRepository,
+                           PasswordEncoder passwordEncoder,
+<span class="fc" id="L45">                           UserService userService) {</span>
+<span class="fc" id="L46">        this.roleRepository = roleRepository;</span>
+<span class="fc" id="L47">        this.userRepository = userRepository;</span>
+<span class="fc" id="L48">        this.passwordEncoder = passwordEncoder;</span>
+<span class="fc" id="L49">        this.userService = userService;</span>
+<span class="fc" id="L50">    }</span>
+
+    @Override
+    @Transactional
+    public void run(String... args) {
+        // 1. Initialisation des rôles fondamentaux
+<span class="fc" id="L56">        Role roleSuperAdmin = getOrCreateRole(RoleName.ROLE_SUPER_ADMIN_ELECTORAL, &quot;Super-administrateur de la plateforme&quot;);</span>
+<span class="fc" id="L57">        Role roleCommission = getOrCreateRole(RoleName.ROLE_COMMISSION_ELECTORALE, &quot;Membre de la commission électorale&quot;);</span>
+<span class="fc" id="L58">        getOrCreateRole(RoleName.ROLE_CANDIDAT, &quot;Candidat aux scrutins&quot;);</span>
+<span class="fc" id="L59">        getOrCreateRole(RoleName.ROLE_ELECTEUR, &quot;Électeur universitaire&quot;);</span>
+
+        // 2. Initialisation du premier Super Administrateur si non existant
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">        if (!userRepository.existsByEmail(adminEmail)) {</span>
+<span class="fc" id="L63">            User admin = new User();</span>
+<span class="fc" id="L64">            admin.setEmail(adminEmail);</span>
+<span class="fc" id="L65">            admin.setPasswordHash(passwordEncoder.encode(adminPassword));</span>
+<span class="fc" id="L66">            admin.setNom(adminNom);</span>
+<span class="fc" id="L67">            admin.setPrenom(adminPrenom);</span>
+<span class="fc" id="L68">            admin.setNumeroIdentification(&quot;ADMIN-UASZ-001&quot;);</span>
+<span class="fc" id="L69">            admin.setTelephone(&quot;+221339910000&quot;);</span>
+<span class="fc" id="L70">            admin.setCategorie(UserCategory.PAT);</span>
+<span class="fc" id="L71">            admin.setActif(true);</span>
+<span class="fc" id="L72">            admin.setBloque(false);</span>
+<span class="fc" id="L73">            admin.setRoles(Set.of(roleSuperAdmin, roleCommission));</span>
+
+<span class="fc" id="L75">            userRepository.save(admin);</span>
+<span class="fc" id="L76">            log.info(&quot;Compte initial Super-Administrateur créé avec succès : {}&quot;, adminEmail);</span>
+        }
+
+        // 3. Purge et archivage sécurisé des comptes de démonstration résiduels
+<span class="fc" id="L80">        userService.purgeOrArchiveDemoAccounts();</span>
+<span class="fc" id="L81">    }</span>
+
+    private Role getOrCreateRole(RoleName name, String description) {
+<span class="fc" id="L84">        return roleRepository.findByName(name)</span>
+<span class="fc" id="L85">                .orElseGet(() -&gt; roleRepository.save(new Role(name, description)));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.users</a> &gt; <span class="el_source">UserController.java</span></div><h1>UserController.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.users;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import sn.uasz.voteuasz.common.ApiResponse;
+
+import java.util.List;
+import java.util.Set;
+
+@RestController
+@RequestMapping(&quot;/users&quot;)
+@Tag(name = &quot;Gestion des Utilisateurs&quot;, description = &quot;Administration des comptes, rôles et statuts d'accès&quot;)
+public class UserController {
+
+    private final UserService userService;
+
+<span class="fc" id="L22">    public UserController(UserService userService) {</span>
+<span class="fc" id="L23">        this.userService = userService;</span>
+<span class="fc" id="L24">    }</span>
+
+    @GetMapping
+    @PreAuthorize(&quot;hasAnyRole('SUPER_ADMIN_ELECTORAL', 'COMMISSION_ELECTORALE')&quot;)
+    @Operation(summary = &quot;Lister tous les utilisateurs de la plateforme&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;List&lt;UserDto&gt;&gt;&gt; getAllUsers() {
+<span class="nc" id="L30">        return ResponseEntity.ok(ApiResponse.ok(&quot;Liste des utilisateurs récupérée&quot;, userService.findAll()));</span>
+    }
+
+    @GetMapping(&quot;/{id}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('SUPER_ADMIN_ELECTORAL', 'COMMISSION_ELECTORALE')&quot;)
+    @Operation(summary = &quot;Obtenir un utilisateur par son identifiant&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;UserDto&gt;&gt; getUserById(@PathVariable Long id) {
+<span class="nc" id="L37">        return ResponseEntity.ok(ApiResponse.ok(&quot;Utilisateur trouvé&quot;, userService.findById(id)));</span>
+    }
+
+    @PostMapping
+    @PreAuthorize(&quot;hasRole('SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Créer un nouvel utilisateur avec ses rôles initiaux&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;UserDto&gt;&gt; createUser(@Valid @RequestBody UserRegistrationDto dto) {
+<span class="nc" id="L44">        UserDto created = userService.createUser(dto);</span>
+<span class="nc" id="L45">        return ResponseEntity.status(HttpStatus.CREATED)</span>
+<span class="nc" id="L46">                .body(ApiResponse.ok(&quot;Utilisateur créé avec succès&quot;, created));</span>
+    }
+
+    @PutMapping(&quot;/{id}/roles&quot;)
+    @PreAuthorize(&quot;hasRole('SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Modifier les rôles attribués à un utilisateur&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;UserDto&gt;&gt; updateUserRoles(@PathVariable Long id, @RequestBody Set&lt;String&gt; roles) {
+<span class="nc" id="L53">        return ResponseEntity.ok(ApiResponse.ok(&quot;Rôles mis à jour&quot;, userService.updateUserRoles(id, roles)));</span>
+    }
+
+    @PatchMapping(&quot;/{id}/status&quot;)
+    @PreAuthorize(&quot;hasRole('SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Activer, désactiver ou bloquer un compte utilisateur&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;UserDto&gt;&gt; toggleStatus(
+            @PathVariable Long id,
+            @RequestParam boolean actif,
+            @RequestParam boolean bloque) {
+<span class="nc" id="L63">        return ResponseEntity.ok(ApiResponse.ok(&quot;Statut du compte mis à jour&quot;, userService.toggleUserStatus(id, actif, bloque)));</span>
+    }
+
+    @PostMapping(&quot;/commission&quot;)
+    @PreAuthorize(&quot;hasRole('SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Créer un compte individuel de membre de commission électorale avec mot de passe temporaire robuste&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;CommissionMemberResponseDto&gt;&gt; createCommissionMember(@Valid @RequestBody CommissionMemberCreateDto dto) {
+<span class="nc" id="L70">        CommissionMemberResponseDto created = userService.createCommissionMember(dto);</span>
+<span class="nc" id="L71">        return ResponseEntity.status(HttpStatus.CREATED)</span>
+<span class="nc" id="L72">                .body(ApiResponse.ok(&quot;Membre de la commission créé avec succès&quot;, created));</span>
+    }
+
+    @PostMapping(&quot;/{id}/reset-password&quot;)
+    @PreAuthorize(&quot;hasRole('SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Réinitialiser administrativement le mot de passe d'un compte avec génération d'un mot de passe temporaire&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;CommissionMemberResponseDto&gt;&gt; resetPassword(@PathVariable Long id) {
+<span class="nc" id="L79">        CommissionMemberResponseDto response = userService.resetUserPasswordAdmin(id);</span>
+<span class="nc" id="L80">        return ResponseEntity.ok(ApiResponse.ok(&quot;Mot de passe temporaire généré avec succès&quot;, response));</span>
+    }
+
+    @PostMapping(&quot;/deactivate-demo-accounts&quot;)
+    @PreAuthorize(&quot;hasRole('SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Désactiver et exclure de la connexion tous les comptes de démonstration et de test&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;java.util.Map&lt;String, Object&gt;&gt;&gt; deactivateDemoAccounts() {
+<span class="nc" id="L87">        return ResponseEntity.ok(ApiResponse.ok(&quot;Comptes de démonstration désactivés&quot;, userService.deactivateDemoAccounts()));</span>
+    }
+
+    @PostMapping(&quot;/purge-demo-accounts&quot;)
+    @PreAuthorize(&quot;hasRole('SUPER_ADMIN_ELECTORAL')&quot;)
+    @Operation(summary = &quot;Nettoyage définitif : suppression des comptes démo sans dépendance et archivage mort irréversible de ceux liés à l'historique électoral&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;java.util.Map&lt;String, Object&gt;&gt;&gt; purgeDemoAccounts() {
+<span class="nc" id="L94">        return ResponseEntity.ok(ApiResponse.ok(&quot;Nettoyage définitif des comptes de démonstration terminé&quot;, userService.purgeOrArchiveDemoAccounts()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

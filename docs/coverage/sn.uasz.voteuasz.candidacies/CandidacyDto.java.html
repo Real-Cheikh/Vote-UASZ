@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CandidacyDto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.candidacies</a> &gt; <span class="el_source">CandidacyDto.java</span></div><h1>CandidacyDto.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.candidacies;
+
+import sn.uasz.voteuasz.users.UserDto;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+
+public class CandidacyDto {
+
+    private Long id;
+    private Long electionId;
+    private String electionTitre;
+    private String collegeNom;
+    private UserDto candidat;
+    private String professionFoi;
+    private String biographie;
+    private String photoUrl;
+    private CandidacyStatus statut;
+    private String motifDecision;
+    private OffsetDateTime dateDecision;
+    private OffsetDateTime dateSoumission;
+    private List&lt;CandidateDocumentDto&gt; documents;
+
+<span class="fc" id="L25">    public CandidacyDto() {</span>
+<span class="fc" id="L26">    }</span>
+
+    public static CandidacyDto fromEntity(Candidacy candidacy) {
+<span class="fc" id="L29">        CandidacyDto dto = new CandidacyDto();</span>
+<span class="fc" id="L30">        dto.setId(candidacy.getId());</span>
+<span class="pc bpc" id="L31" title="1 of 2 branches missed.">        if (candidacy.getElection() != null) {</span>
+<span class="fc" id="L32">            dto.setElectionId(candidacy.getElection().getId());</span>
+<span class="fc" id="L33">            dto.setElectionTitre(candidacy.getElection().getTitre());</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">            if (candidacy.getElection().getCollege() != null) {</span>
+<span class="fc" id="L35">                dto.setCollegeNom(candidacy.getElection().getCollege().getNom());</span>
+            }
+        }
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">        if (candidacy.getCandidat() != null) {</span>
+<span class="fc" id="L39">            dto.setCandidat(UserDto.fromEntity(candidacy.getCandidat()));</span>
+        }
+<span class="fc" id="L41">        dto.setProfessionFoi(candidacy.getProfessionFoi());</span>
+<span class="fc" id="L42">        dto.setBiographie(candidacy.getBiographie());</span>
+<span class="fc" id="L43">        dto.setPhotoUrl(candidacy.getPhotoUrl());</span>
+<span class="fc" id="L44">        dto.setStatut(candidacy.getStatut());</span>
+<span class="fc" id="L45">        dto.setMotifDecision(candidacy.getMotifDecision());</span>
+<span class="fc" id="L46">        dto.setDateDecision(candidacy.getDateDecision());</span>
+<span class="fc" id="L47">        dto.setDateSoumission(candidacy.getDateSoumission());</span>
+
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">        if (candidacy.getDocuments() != null) {</span>
+<span class="fc" id="L50">            dto.setDocuments(candidacy.getDocuments().stream()</span>
+<span class="fc" id="L51">                    .map(CandidateDocumentDto::fromEntity)</span>
+<span class="fc" id="L52">                    .collect(Collectors.toList()));</span>
+        }
+<span class="fc" id="L54">        return dto;</span>
+    }
+
+    public static CandidacyDto fromEntityPublic(Candidacy candidacy) {
+<span class="fc" id="L58">        CandidacyDto dto = new CandidacyDto();</span>
+<span class="fc" id="L59">        dto.setId(candidacy.getId());</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">        if (candidacy.getElection() != null) {</span>
+<span class="fc" id="L61">            dto.setElectionId(candidacy.getElection().getId());</span>
+<span class="fc" id="L62">            dto.setElectionTitre(candidacy.getElection().getTitre());</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">            if (candidacy.getElection().getCollege() != null) {</span>
+<span class="fc" id="L64">                dto.setCollegeNom(candidacy.getElection().getCollege().getNom());</span>
+            }
+        }
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">        if (candidacy.getCandidat() != null) {</span>
+<span class="fc" id="L68">            UserDto publicUser = new UserDto();</span>
+<span class="fc" id="L69">            publicUser.setId(candidacy.getCandidat().getId());</span>
+<span class="fc" id="L70">            publicUser.setNom(candidacy.getCandidat().getNom());</span>
+<span class="fc" id="L71">            publicUser.setPrenom(candidacy.getCandidat().getPrenom());</span>
+<span class="fc" id="L72">            publicUser.setCategorie(candidacy.getCandidat().getCategorie());</span>
+<span class="fc" id="L73">            dto.setCandidat(publicUser);</span>
+        }
+<span class="fc" id="L75">        dto.setProfessionFoi(candidacy.getProfessionFoi());</span>
+<span class="fc" id="L76">        dto.setBiographie(candidacy.getBiographie());</span>
+<span class="fc" id="L77">        dto.setPhotoUrl(candidacy.getPhotoUrl());</span>
+<span class="fc" id="L78">        dto.setStatut(candidacy.getStatut());</span>
+<span class="fc" id="L79">        dto.setDateSoumission(candidacy.getDateSoumission());</span>
+<span class="fc" id="L80">        dto.setDocuments(List.of()); // Non-divulgation des pièces justificatives au grand public</span>
+<span class="fc" id="L81">        return dto;</span>
+    }
+
+    public Long getId() {
+<span class="fc" id="L85">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="fc" id="L89">        this.id = id;</span>
+<span class="fc" id="L90">    }</span>
+
+    public Long getElectionId() {
+<span class="fc" id="L93">        return electionId;</span>
+    }
+
+    public void setElectionId(Long electionId) {
+<span class="fc" id="L97">        this.electionId = electionId;</span>
+<span class="fc" id="L98">    }</span>
+
+    public String getElectionTitre() {
+<span class="nc" id="L101">        return electionTitre;</span>
+    }
+
+    public void setElectionTitre(String electionTitre) {
+<span class="fc" id="L105">        this.electionTitre = electionTitre;</span>
+<span class="fc" id="L106">    }</span>
+
+    public String getCollegeNom() {
+<span class="nc" id="L109">        return collegeNom;</span>
+    }
+
+    public void setCollegeNom(String collegeNom) {
+<span class="fc" id="L113">        this.collegeNom = collegeNom;</span>
+<span class="fc" id="L114">    }</span>
+
+    public UserDto getCandidat() {
+<span class="nc" id="L117">        return candidat;</span>
+    }
+
+    public void setCandidat(UserDto candidat) {
+<span class="fc" id="L121">        this.candidat = candidat;</span>
+<span class="fc" id="L122">    }</span>
+
+    public String getProfessionFoi() {
+<span class="nc" id="L125">        return professionFoi;</span>
+    }
+
+    public void setProfessionFoi(String professionFoi) {
+<span class="fc" id="L129">        this.professionFoi = professionFoi;</span>
+<span class="fc" id="L130">    }</span>
+
+    public String getBiographie() {
+<span class="nc" id="L133">        return biographie;</span>
+    }
+
+    public void setBiographie(String biographie) {
+<span class="fc" id="L137">        this.biographie = biographie;</span>
+<span class="fc" id="L138">    }</span>
+
+    public String getPhotoUrl() {
+<span class="nc" id="L141">        return photoUrl;</span>
+    }
+
+    public void setPhotoUrl(String photoUrl) {
+<span class="fc" id="L145">        this.photoUrl = photoUrl;</span>
+<span class="fc" id="L146">    }</span>
+
+    public CandidacyStatus getStatut() {
+<span class="fc" id="L149">        return statut;</span>
+    }
+
+    public void setStatut(CandidacyStatus statut) {
+<span class="fc" id="L153">        this.statut = statut;</span>
+<span class="fc" id="L154">    }</span>
+
+    public String getMotifDecision() {
+<span class="nc" id="L157">        return motifDecision;</span>
+    }
+
+    public void setMotifDecision(String motifDecision) {
+<span class="fc" id="L161">        this.motifDecision = motifDecision;</span>
+<span class="fc" id="L162">    }</span>
+
+    public OffsetDateTime getDateDecision() {
+<span class="nc" id="L165">        return dateDecision;</span>
+    }
+
+    public void setDateDecision(OffsetDateTime dateDecision) {
+<span class="fc" id="L169">        this.dateDecision = dateDecision;</span>
+<span class="fc" id="L170">    }</span>
+
+    public OffsetDateTime getDateSoumission() {
+<span class="nc" id="L173">        return dateSoumission;</span>
+    }
+
+    public void setDateSoumission(OffsetDateTime dateSoumission) {
+<span class="fc" id="L177">        this.dateSoumission = dateSoumission;</span>
+<span class="fc" id="L178">    }</span>
+
+    public List&lt;CandidateDocumentDto&gt; getDocuments() {
+<span class="nc" id="L181">        return documents;</span>
+    }
+
+    public void setDocuments(List&lt;CandidateDocumentDto&gt; documents) {
+<span class="fc" id="L185">        this.documents = documents;</span>
+<span class="fc" id="L186">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

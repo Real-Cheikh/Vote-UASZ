@@ -1,0 +1,310 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CandidacyService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.candidacies</a> &gt; <span class="el_source">CandidacyService.java</span></div><h1>CandidacyService.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.candidacies;
+
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import sn.uasz.voteuasz.audit.AuditService;
+import sn.uasz.voteuasz.common.BusinessException;
+import sn.uasz.voteuasz.common.ResourceNotFoundException;
+import sn.uasz.voteuasz.elections.Election;
+import sn.uasz.voteuasz.elections.ElectionDto;
+import sn.uasz.voteuasz.elections.ElectionRepository;
+import sn.uasz.voteuasz.elections.ElectionStatus;
+import sn.uasz.voteuasz.roles.Role;
+import sn.uasz.voteuasz.roles.RoleName;
+import sn.uasz.voteuasz.roles.RoleRepository;
+import sn.uasz.voteuasz.security.UserPrincipal;
+import sn.uasz.voteuasz.users.User;
+import sn.uasz.voteuasz.users.UserRepository;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class CandidacyService {
+
+    private final CandidacyRepository candidacyRepository;
+    private final CandidateDocumentRepository documentRepository;
+    private final ElectionRepository electionRepository;
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final FileStorageService fileStorageService;
+    private final AuditService auditService;
+
+    public CandidacyService(CandidacyRepository candidacyRepository,
+                            CandidateDocumentRepository documentRepository,
+                            ElectionRepository electionRepository,
+                            UserRepository userRepository,
+                            RoleRepository roleRepository,
+                            FileStorageService fileStorageService,
+<span class="fc" id="L43">                            AuditService auditService) {</span>
+<span class="fc" id="L44">        this.candidacyRepository = candidacyRepository;</span>
+<span class="fc" id="L45">        this.documentRepository = documentRepository;</span>
+<span class="fc" id="L46">        this.electionRepository = electionRepository;</span>
+<span class="fc" id="L47">        this.userRepository = userRepository;</span>
+<span class="fc" id="L48">        this.roleRepository = roleRepository;</span>
+<span class="fc" id="L49">        this.fileStorageService = fileStorageService;</span>
+<span class="fc" id="L50">        this.auditService = auditService;</span>
+<span class="fc" id="L51">    }</span>
+
+    @Transactional(readOnly = true)
+    public List&lt;CandidacyDto&gt; findPublicCandidatesByElection(Long electionId) {
+<span class="fc" id="L55">        return candidacyRepository.findByElectionId(electionId).stream()</span>
+<span class="pc bpc" id="L56" title="2 of 4 branches missed.">                .filter(c -&gt; c.getStatut() != CandidacyStatus.REJECTED &amp;&amp; c.getStatut() != CandidacyStatus.WITHDRAWN)</span>
+<span class="fc" id="L57">                .map(CandidacyDto::fromEntityPublic)</span>
+<span class="fc" id="L58">                .collect(Collectors.toList());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;CandidacyDto&gt; findAllPublicCandidates() {
+<span class="nc" id="L63">        return candidacyRepository.findAllWithDetails().stream()</span>
+<span class="nc bnc" id="L64" title="All 4 branches missed.">                .filter(c -&gt; c.getStatut() != CandidacyStatus.REJECTED &amp;&amp; c.getStatut() != CandidacyStatus.WITHDRAWN)</span>
+<span class="nc" id="L65">                .map(CandidacyDto::fromEntityPublic)</span>
+<span class="nc" id="L66">                .collect(Collectors.toList());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;CandidacyDto&gt; findAllByElection(Long electionId) {
+<span class="nc" id="L71">        return candidacyRepository.findByElectionId(electionId).stream()</span>
+<span class="nc" id="L72">                .map(CandidacyDto::fromEntity)</span>
+<span class="nc" id="L73">                .collect(Collectors.toList());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public CandidacyDto findById(Long id) {
+<span class="nc" id="L78">        Candidacy candidacy = candidacyRepository.findByIdWithDetails(id)</span>
+<span class="nc" id="L79">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Candidature introuvable avec l'id : &quot; + id));</span>
+
+<span class="nc" id="L81">        Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="nc" id="L82">        boolean isPrivileged = false;</span>
+<span class="nc bnc" id="L83" title="All 6 branches missed.">        if (auth != null &amp;&amp; auth.isAuthenticated() &amp;&amp; auth.getPrincipal() instanceof UserPrincipal principal) {</span>
+<span class="nc" id="L84">            boolean isOwner = candidacy.getCandidat().getId().equals(principal.getId());</span>
+<span class="nc" id="L85">            boolean isAdmin = auth.getAuthorities().stream()</span>
+<span class="nc bnc" id="L86" title="All 4 branches missed.">                    .anyMatch(a -&gt; a.getAuthority().equals(&quot;ROLE_SUPER_ADMIN_ELECTORAL&quot;) || a.getAuthority().equals(&quot;ROLE_COMMISSION_ELECTORALE&quot;));</span>
+<span class="nc bnc" id="L87" title="All 4 branches missed.">            isPrivileged = isOwner || isAdmin;</span>
+        }
+
+<span class="nc bnc" id="L90" title="All 2 branches missed.">        return isPrivileged ? CandidacyDto.fromEntity(candidacy) : CandidacyDto.fromEntityPublic(candidacy);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;CandidacyDto&gt; findMyCandidacies() {
+<span class="nc" id="L95">        User currentUser = getCurrentAuthenticatedUser();</span>
+<span class="nc" id="L96">        return candidacyRepository.findByCandidatId(currentUser.getId()).stream()</span>
+<span class="nc" id="L97">                .map(CandidacyDto::fromEntity)</span>
+<span class="nc" id="L98">                .collect(Collectors.toList());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;ElectionDto&gt; findOpenElectionsForCurrentUser() {
+<span class="fc" id="L103">        List&lt;Election&gt; openElections = electionRepository.findByStatutInWithDetails(List.of(ElectionStatus.CANDIDATURES_OPEN));</span>
+
+<span class="fc" id="L105">        Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="pc bpc" id="L106" title="3 of 6 branches missed.">        if (auth == null || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof UserPrincipal principal)) {</span>
+<span class="nc" id="L107">            return openElections.stream().map(ElectionDto::fromEntity).collect(Collectors.toList());</span>
+        }
+
+<span class="fc" id="L110">        User currentUser = userRepository.findById(principal.getId()).orElse(null);</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">        if (currentUser == null) {</span>
+<span class="nc" id="L112">            return openElections.stream().map(ElectionDto::fromEntity).collect(Collectors.toList());</span>
+        }
+
+<span class="fc" id="L115">        boolean isPrivileged = currentUser.getRoles().stream()</span>
+<span class="pc bpc" id="L116" title="2 of 4 branches missed.">                .anyMatch(r -&gt; r.getName() == RoleName.ROLE_SUPER_ADMIN_ELECTORAL || r.getName() == RoleName.ROLE_COMMISSION_ELECTORALE);</span>
+
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">        if (isPrivileged) {</span>
+<span class="nc" id="L119">            return openElections.stream().map(ElectionDto::fromEntity).collect(Collectors.toList());</span>
+        }
+
+<span class="fc" id="L122">        return openElections.stream()</span>
+<span class="pc bpc" id="L123" title="3 of 6 branches missed.">                .filter(e -&gt; e.getCollege() == null || e.getCollege().getCategorie() == null || e.getCollege().getCategorie() == currentUser.getCategorie())</span>
+<span class="fc" id="L124">                .map(ElectionDto::fromEntity)</span>
+<span class="fc" id="L125">                .collect(Collectors.toList());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public CandidacyDto findMyCandidacyByElection(Long electionId) {
+<span class="nc" id="L130">        User currentUser = getCurrentAuthenticatedUser();</span>
+<span class="nc" id="L131">        return candidacyRepository.findByElectionIdAndCandidatId(electionId, currentUser.getId())</span>
+<span class="nc" id="L132">                .map(CandidacyDto::fromEntity)</span>
+<span class="nc" id="L133">                .orElse(null);</span>
+    }
+
+    @Transactional
+    public CandidacyDto apply(CandidacyApplyDto dto) {
+<span class="fc" id="L138">        return applyWithDocuments(dto.getElectionId(), dto.getProfessionFoi(), dto.getBiographie(), null, null);</span>
+    }
+
+    @Transactional
+    public CandidacyDto applyWithDocuments(Long electionId, String professionFoi, String biographie, MultipartFile cvFile, MultipartFile photoFile) {
+<span class="fc" id="L143">        User currentUser = getCurrentAuthenticatedUser();</span>
+
+<span class="pc bpc" id="L145" title="2 of 4 branches missed.">        if (!currentUser.isActif() || currentUser.isBloque()) {</span>
+<span class="nc" id="L146">            throw new BusinessException(&quot;Votre compte est inactif ou verrouillé par l'administration électorale.&quot;);</span>
+        }
+
+<span class="fc" id="L149">        Election election = electionRepository.findById(electionId)</span>
+<span class="pc" id="L150">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Élection introuvable avec l'id : &quot; + electionId));</span>
+
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        if (election.getStatut() != ElectionStatus.CANDIDATURES_OPEN) {</span>
+<span class="fc" id="L153">            throw new BusinessException(&quot;Le dépôt de candidatures est actuellement fermé pour ce scrutin&quot;);</span>
+        }
+
+<span class="fc" id="L156">        boolean isSuperAdmin = currentUser.getRoles().stream()</span>
+<span class="pc bpc" id="L157" title="2 of 4 branches missed.">                .anyMatch(r -&gt; r.getName() == RoleName.ROLE_SUPER_ADMIN_ELECTORAL || r.getName() == RoleName.ROLE_COMMISSION_ELECTORALE);</span>
+
+<span class="pc bpc" id="L159" title="3 of 6 branches missed.">        if (!isSuperAdmin &amp;&amp; election.getCollege() != null &amp;&amp; election.getCollege().getCategorie() != null) {</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">            if (election.getCollege().getCategorie() != currentUser.getCategorie()) {</span>
+<span class="fc" id="L161">                throw new BusinessException(String.format(</span>
+                        &quot;Votre catégorie (%s) ne correspond pas au collège électoral de ce scrutin (%s)&quot;,
+<span class="fc" id="L163">                        currentUser.getCategorie(), election.getCollege().getNom()</span>
+                ));
+            }
+        }
+
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        if (candidacyRepository.existsByElectionIdAndCandidatId(election.getId(), currentUser.getId())) {</span>
+<span class="fc" id="L169">            throw new BusinessException(&quot;Vous avez déjà déposé une candidature pour cette élection&quot;);</span>
+        }
+
+<span class="fc" id="L172">        Candidacy candidacy = new Candidacy();</span>
+<span class="fc" id="L173">        candidacy.setElection(election);</span>
+<span class="fc" id="L174">        candidacy.setCandidat(currentUser);</span>
+<span class="fc" id="L175">        candidacy.setProfessionFoi(professionFoi);</span>
+<span class="fc" id="L176">        candidacy.setBiographie(biographie);</span>
+<span class="fc" id="L177">        candidacy.setStatut(CandidacyStatus.SUBMITTED);</span>
+<span class="fc" id="L178">        candidacy.setDateSoumission(OffsetDateTime.now());</span>
+
+        // Attribuer le rôle CANDIDAT si non présent, tout en maintenant impérativement le rôle ELECTEUR
+<span class="fc" id="L181">        Role candidateRole = roleRepository.findByName(RoleName.ROLE_CANDIDAT)</span>
+<span class="pc" id="L182">                .orElseGet(() -&gt; roleRepository.save(new Role(RoleName.ROLE_CANDIDAT, &quot;Candidat aux scrutins&quot;)));</span>
+<span class="fc" id="L183">        Role electeurRole = roleRepository.findByName(RoleName.ROLE_ELECTEUR)</span>
+<span class="pc" id="L184">                .orElseGet(() -&gt; roleRepository.save(new Role(RoleName.ROLE_ELECTEUR, &quot;Électeur universitaire&quot;)));</span>
+<span class="fc" id="L185">        boolean modified = false;</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">        if (!currentUser.getRoles().contains(candidateRole)) {</span>
+<span class="fc" id="L187">            currentUser.addRole(candidateRole);</span>
+<span class="fc" id="L188">            modified = true;</span>
+        }
+<span class="pc bpc" id="L190" title="1 of 2 branches missed.">        if (!currentUser.getRoles().contains(electeurRole)) {</span>
+<span class="nc" id="L191">            currentUser.addRole(electeurRole);</span>
+<span class="nc" id="L192">            modified = true;</span>
+        }
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        if (modified) {</span>
+<span class="fc" id="L195">            userRepository.save(currentUser);</span>
+        }
+
+<span class="fc" id="L198">        Candidacy saved = candidacyRepository.save(candidacy);</span>
+
+        // Traitement de la pièce jointe CV si fournie
+<span class="pc bpc" id="L201" title="3 of 4 branches missed.">        if (cvFile != null &amp;&amp; !cvFile.isEmpty()) {</span>
+<span class="nc" id="L202">            String cvStoredFilename = fileStorageService.storeFile(cvFile);</span>
+<span class="nc" id="L203">            CandidateDocument cvDoc = new CandidateDocument();</span>
+<span class="nc" id="L204">            cvDoc.setCandidacy(saved);</span>
+<span class="nc" id="L205">            cvDoc.setTypeDocument(DocumentType.CV);</span>
+<span class="nc" id="L206">            cvDoc.setNomFichierOriginal(cvFile.getOriginalFilename());</span>
+<span class="nc" id="L207">            cvDoc.setCheminFichier(cvStoredFilename);</span>
+<span class="nc" id="L208">            cvDoc.setTypeMime(cvFile.getContentType());</span>
+<span class="nc" id="L209">            cvDoc.setTailleOctets(cvFile.getSize());</span>
+<span class="nc" id="L210">            cvDoc.setDateUpload(OffsetDateTime.now());</span>
+<span class="nc" id="L211">            documentRepository.save(cvDoc);</span>
+<span class="nc" id="L212">            saved.getDocuments().add(cvDoc);</span>
+        }
+
+        // Traitement de la photo de campagne si fournie
+<span class="pc bpc" id="L216" title="3 of 4 branches missed.">        if (photoFile != null &amp;&amp; !photoFile.isEmpty()) {</span>
+<span class="nc" id="L217">            String photoStoredFilename = fileStorageService.storeFile(photoFile);</span>
+<span class="nc" id="L218">            CandidateDocument photoDoc = new CandidateDocument();</span>
+<span class="nc" id="L219">            photoDoc.setCandidacy(saved);</span>
+<span class="nc" id="L220">            photoDoc.setTypeDocument(DocumentType.PHOTO);</span>
+<span class="nc" id="L221">            photoDoc.setNomFichierOriginal(photoFile.getOriginalFilename());</span>
+<span class="nc" id="L222">            photoDoc.setCheminFichier(photoStoredFilename);</span>
+<span class="nc" id="L223">            photoDoc.setTypeMime(photoFile.getContentType());</span>
+<span class="nc" id="L224">            photoDoc.setTailleOctets(photoFile.getSize());</span>
+<span class="nc" id="L225">            photoDoc.setDateUpload(OffsetDateTime.now());</span>
+<span class="nc" id="L226">            documentRepository.save(photoDoc);</span>
+<span class="nc" id="L227">            saved.getDocuments().add(photoDoc);</span>
+<span class="nc" id="L228">            saved.setPhotoUrl(&quot;/api/v1/candidacies/documents/file/&quot; + photoStoredFilename);</span>
+<span class="nc" id="L229">            saved = candidacyRepository.save(saved);</span>
+        }
+
+<span class="fc" id="L232">        auditService.logEvent(&quot;CANDIDACY_SUBMITTED&quot;, &quot;Dépôt de candidature par &quot; + currentUser.getEmail(), election.getId(), &quot;SUCCESS&quot;);</span>
+
+<span class="fc" id="L234">        return CandidacyDto.fromEntity(saved);</span>
+    }
+
+    @Transactional
+    public CandidateDocumentDto uploadDocument(Long candidacyId, DocumentType type, MultipartFile file) {
+<span class="nc" id="L239">        Candidacy candidacy = candidacyRepository.findById(candidacyId)</span>
+<span class="nc" id="L240">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Candidature introuvable : &quot; + candidacyId));</span>
+
+<span class="nc" id="L242">        User currentUser = getCurrentAuthenticatedUser();</span>
+        // Vérification de propriété (sauf super admin)
+<span class="nc" id="L244">        boolean isOwner = candidacy.getCandidat().getId().equals(currentUser.getId());</span>
+<span class="nc" id="L245">        boolean isAdmin = currentUser.getRoles().stream()</span>
+<span class="nc bnc" id="L246" title="All 4 branches missed.">                .anyMatch(r -&gt; r.getName() == RoleName.ROLE_SUPER_ADMIN_ELECTORAL || r.getName() == RoleName.ROLE_COMMISSION_ELECTORALE);</span>
+
+<span class="nc bnc" id="L248" title="All 4 branches missed.">        if (!isOwner &amp;&amp; !isAdmin) {</span>
+<span class="nc" id="L249">            throw new BusinessException(&quot;Vous n'êtes pas autorisé à téléverser des documents pour ce dossier&quot;);</span>
+        }
+
+<span class="nc" id="L252">        String storedFilename = fileStorageService.storeFile(file);</span>
+
+<span class="nc" id="L254">        CandidateDocument document = new CandidateDocument();</span>
+<span class="nc" id="L255">        document.setCandidacy(candidacy);</span>
+<span class="nc" id="L256">        document.setTypeDocument(type);</span>
+<span class="nc" id="L257">        document.setNomFichierOriginal(file.getOriginalFilename());</span>
+<span class="nc" id="L258">        document.setCheminFichier(storedFilename);</span>
+<span class="nc" id="L259">        document.setTypeMime(file.getContentType());</span>
+<span class="nc" id="L260">        document.setTailleOctets(file.getSize());</span>
+<span class="nc" id="L261">        document.setDateUpload(OffsetDateTime.now());</span>
+
+<span class="nc bnc" id="L263" title="All 2 branches missed.">        if (type == DocumentType.PHOTO) {</span>
+<span class="nc" id="L264">            candidacy.setPhotoUrl(&quot;/api/v1/candidacies/documents/file/&quot; + storedFilename);</span>
+<span class="nc" id="L265">            candidacyRepository.save(candidacy);</span>
+        }
+
+<span class="nc" id="L268">        CandidateDocument saved = documentRepository.save(document);</span>
+<span class="nc" id="L269">        return CandidateDocumentDto.fromEntity(saved);</span>
+    }
+
+    @Transactional
+    public CandidacyDto reviewCandidacy(Long candidacyId, CandidacyDecisionDto decisionDto) {
+<span class="nc" id="L274">        Candidacy candidacy = candidacyRepository.findById(candidacyId)</span>
+<span class="nc" id="L275">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Candidature introuvable : &quot; + candidacyId));</span>
+
+<span class="nc" id="L277">        candidacy.setStatut(decisionDto.getDecision());</span>
+<span class="nc" id="L278">        candidacy.setMotifDecision(decisionDto.getMotif());</span>
+<span class="nc" id="L279">        candidacy.setDateDecision(OffsetDateTime.now());</span>
+
+        // Si validé, s'assurer que le candidat possède bien le rôle CANDIDAT
+<span class="nc bnc" id="L282" title="All 2 branches missed.">        if (decisionDto.getDecision() == CandidacyStatus.VALIDATED) {</span>
+<span class="nc" id="L283">            User candidateUser = candidacy.getCandidat();</span>
+<span class="nc" id="L284">            Role candidateRole = roleRepository.findByName(RoleName.ROLE_CANDIDAT)</span>
+<span class="nc" id="L285">                    .orElseGet(() -&gt; roleRepository.save(new Role(RoleName.ROLE_CANDIDAT, &quot;Candidat officiel&quot;)));</span>
+<span class="nc" id="L286">            candidateUser.addRole(candidateRole);</span>
+<span class="nc" id="L287">            userRepository.save(candidateUser);</span>
+        }
+
+<span class="nc" id="L290">        Candidacy updated = candidacyRepository.save(candidacy);</span>
+<span class="nc" id="L291">        auditService.logEvent(</span>
+                &quot;CANDIDACY_REVIEWED&quot;,
+<span class="nc" id="L293">                String.format(&quot;Décision %s sur candidature ID %d. Motif: %s&quot;, decisionDto.getDecision(), candidacyId, decisionDto.getMotif()),</span>
+<span class="nc" id="L294">                candidacy.getElection().getId(),</span>
+                &quot;SUCCESS&quot;
+        );
+
+<span class="nc" id="L298">        return CandidacyDto.fromEntity(updated);</span>
+    }
+
+    private User getCurrentAuthenticatedUser() {
+<span class="fc" id="L302">        Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="pc bpc" id="L303" title="3 of 6 branches missed.">        if (auth == null || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof UserPrincipal principal)) {</span>
+<span class="nc" id="L304">            throw new BusinessException(&quot;Utilisateur non authentifié&quot;);</span>
+        }
+<span class="fc" id="L306">        return userRepository.findById(principal.getId())</span>
+<span class="pc" id="L307">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Utilisateur introuvable&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

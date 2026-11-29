@@ -1,0 +1,448 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.users</a> &gt; <span class="el_source">UserService.java</span></div><h1>UserService.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.users;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import sn.uasz.voteuasz.audit.AuditService;
+import sn.uasz.voteuasz.auth.ChangePasswordDto;
+import sn.uasz.voteuasz.candidacies.CandidacyRepository;
+import sn.uasz.voteuasz.common.BusinessException;
+import sn.uasz.voteuasz.common.ResourceNotFoundException;
+import sn.uasz.voteuasz.complaints.ComplaintRepository;
+import sn.uasz.voteuasz.eligibility.EligibilityRecord;
+import sn.uasz.voteuasz.eligibility.EligibilityRepository;
+import sn.uasz.voteuasz.otp.OtpRepository;
+import sn.uasz.voteuasz.roles.Role;
+import sn.uasz.voteuasz.roles.RoleName;
+import sn.uasz.voteuasz.roles.RoleRepository;
+import sn.uasz.voteuasz.security.UserPrincipal;
+
+import java.security.SecureRandom;
+import java.util.*;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+@Service
+public class UserService {
+
+<span class="fc" id="L34">    private static final Logger log = LoggerFactory.getLogger(UserService.class);</span>
+
+    private static final String UPPER = &quot;ABCDEFGHIJKLMNOPQRSTUVWXYZ&quot;;
+    private static final String LOWER = &quot;abcdefghijklmnopqrstuvwxyz&quot;;
+    private static final String DIGITS = &quot;0123456789&quot;;
+    private static final String SPECIAL = &quot;@#$%!&amp;*&quot;;
+    private static final String ALL_CHARS = UPPER + LOWER + DIGITS + SPECIAL;
+<span class="fc" id="L41">    private static final SecureRandom RANDOM = new SecureRandom();</span>
+
+<span class="fc" id="L43">    private static final Pattern PASSWORD_PATTERN =</span>
+<span class="fc" id="L44">            Pattern.compile(&quot;^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%!&amp;*]).{8,}$&quot;);</span>
+
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuditService auditService;
+    private final CandidacyRepository candidacyRepository;
+    private final EligibilityRepository eligibilityRepository;
+    private final ComplaintRepository complaintRepository;
+    private final OtpRepository otpRepository;
+
+    public UserService(UserRepository userRepository,
+                       RoleRepository roleRepository,
+                       PasswordEncoder passwordEncoder,
+                       AuditService auditService,
+                       CandidacyRepository candidacyRepository,
+                       EligibilityRepository eligibilityRepository,
+                       ComplaintRepository complaintRepository,
+<span class="fc" id="L62">                       OtpRepository otpRepository) {</span>
+<span class="fc" id="L63">        this.userRepository = userRepository;</span>
+<span class="fc" id="L64">        this.roleRepository = roleRepository;</span>
+<span class="fc" id="L65">        this.passwordEncoder = passwordEncoder;</span>
+<span class="fc" id="L66">        this.auditService = auditService;</span>
+<span class="fc" id="L67">        this.candidacyRepository = candidacyRepository;</span>
+<span class="fc" id="L68">        this.eligibilityRepository = eligibilityRepository;</span>
+<span class="fc" id="L69">        this.complaintRepository = complaintRepository;</span>
+<span class="fc" id="L70">        this.otpRepository = otpRepository;</span>
+<span class="fc" id="L71">    }</span>
+
+    @Transactional(readOnly = true)
+    public List&lt;UserDto&gt; findAll() {
+<span class="nc" id="L75">        return userRepository.findAll().stream()</span>
+<span class="nc" id="L76">                .map(UserDto::fromEntity)</span>
+<span class="nc" id="L77">                .collect(Collectors.toList());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public Page&lt;UserDto&gt; findAllPaged(Pageable pageable) {
+<span class="nc" id="L82">        return userRepository.findAll(pageable).map(UserDto::fromEntity);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public UserDto findById(Long id) {
+<span class="nc" id="L87">        User user = userRepository.findById(id)</span>
+<span class="nc" id="L88">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Utilisateur non trouvé avec l'id : &quot; + id));</span>
+<span class="nc" id="L89">        return UserDto.fromEntity(user);</span>
+    }
+
+    @Transactional
+    public UserDto createUser(UserRegistrationDto dto) {
+<span class="nc bnc" id="L94" title="All 2 branches missed.">        if (userRepository.existsByEmail(dto.getEmail())) {</span>
+<span class="nc" id="L95">            throw new BusinessException(&quot;Un utilisateur existe déjà avec cet email : &quot; + dto.getEmail());</span>
+        }
+<span class="nc bnc" id="L97" title="All 2 branches missed.">        if (userRepository.existsByNumeroIdentification(dto.getNumeroIdentification())) {</span>
+<span class="nc" id="L98">            throw new BusinessException(&quot;Ce numéro d'identification est déjà attribué : &quot; + dto.getNumeroIdentification());</span>
+        }
+
+<span class="nc" id="L101">        User user = new User();</span>
+<span class="nc" id="L102">        user.setEmail(dto.getEmail().trim().toLowerCase());</span>
+<span class="nc" id="L103">        user.setPasswordHash(passwordEncoder.encode(dto.getPassword()));</span>
+<span class="nc" id="L104">        user.setNom(dto.getNom().trim());</span>
+<span class="nc" id="L105">        user.setPrenom(dto.getPrenom().trim());</span>
+<span class="nc" id="L106">        user.setNumeroIdentification(dto.getNumeroIdentification().trim());</span>
+<span class="nc" id="L107">        user.setTelephone(dto.getTelephone());</span>
+<span class="nc" id="L108">        user.setCategorie(dto.getCategorie());</span>
+<span class="nc" id="L109">        user.setActif(true);</span>
+<span class="nc" id="L110">        user.setBloque(false);</span>
+<span class="nc" id="L111">        user.setDoitChangerMotDePasse(false);</span>
+
+<span class="nc" id="L113">        Set&lt;Role&gt; roles = new HashSet&lt;&gt;();</span>
+<span class="nc bnc" id="L114" title="All 4 branches missed.">        if (dto.getRoles() != null &amp;&amp; !dto.getRoles().isEmpty()) {</span>
+<span class="nc bnc" id="L115" title="All 2 branches missed.">            for (String roleNameStr : dto.getRoles()) {</span>
+<span class="nc" id="L116">                RoleName roleName = RoleName.valueOf(roleNameStr);</span>
+<span class="nc" id="L117">                Role role = roleRepository.findByName(roleName)</span>
+<span class="nc" id="L118">                        .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Rôle introuvable : &quot; + roleNameStr));</span>
+<span class="nc" id="L119">                roles.add(role);</span>
+<span class="nc" id="L120">            }</span>
+            // Règle métier : tout candidat conserve impérativement son droit de vote électoral (ROLE_ELECTEUR)
+<span class="nc bnc" id="L122" title="All 4 branches missed.">            if (roles.stream().anyMatch(r -&gt; r.getName() == RoleName.ROLE_CANDIDAT) &amp;&amp;</span>
+<span class="nc bnc" id="L123" title="All 4 branches missed.">                roles.stream().noneMatch(r -&gt; r.getName() == RoleName.ROLE_ELECTEUR)) {</span>
+<span class="nc" id="L124">                Role electeurRole = roleRepository.findByName(RoleName.ROLE_ELECTEUR)</span>
+<span class="nc" id="L125">                        .orElseGet(() -&gt; roleRepository.save(new Role(RoleName.ROLE_ELECTEUR, &quot;Électeur universitaire&quot;)));</span>
+<span class="nc" id="L126">                roles.add(electeurRole);</span>
+<span class="nc" id="L127">            }</span>
+        } else {
+            // Rôle par défaut : Électeur
+<span class="nc" id="L130">            Role defaultRole = roleRepository.findByName(RoleName.ROLE_ELECTEUR)</span>
+<span class="nc" id="L131">                    .orElseGet(() -&gt; roleRepository.save(new Role(RoleName.ROLE_ELECTEUR, &quot;Électeur universitaire&quot;)));</span>
+<span class="nc" id="L132">            roles.add(defaultRole);</span>
+        }
+<span class="nc" id="L134">        user.setRoles(roles);</span>
+
+<span class="nc" id="L136">        User saved = userRepository.save(user);</span>
+<span class="nc" id="L137">        auditService.logEvent(&quot;USER_CREATED&quot;, &quot;Création de compte utilisateur ID: &quot; + saved.getId() + &quot; (&quot; + saved.getEmail() + &quot;)&quot;, null, &quot;SUCCESS&quot;);</span>
+<span class="nc" id="L138">        return UserDto.fromEntity(saved);</span>
+    }
+
+    /**
+     * Création administrative d'un membre de la commission électorale avec mot de passe aléatoire robuste
+     * et obligation de renouvellement dès la première connexion.
+     */
+    @Transactional
+    public CommissionMemberResponseDto createCommissionMember(CommissionMemberCreateDto dto) {
+<span class="fc" id="L147">        String email = dto.getEmail().trim().toLowerCase();</span>
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">        if (userRepository.existsByEmail(email)) {</span>
+<span class="nc" id="L149">            throw new BusinessException(&quot;Un compte existe déjà avec cette adresse email : &quot; + email);</span>
+        }
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">        if (userRepository.existsByNumeroIdentification(dto.getNumeroIdentification())) {</span>
+<span class="nc" id="L152">            throw new BusinessException(&quot;Ce numéro d'identification est déjà attribué : &quot; + dto.getNumeroIdentification());</span>
+        }
+
+<span class="fc" id="L155">        String rawTempPassword = generateStrongPassword();</span>
+
+<span class="fc" id="L157">        User user = new User();</span>
+<span class="fc" id="L158">        user.setEmail(email);</span>
+<span class="fc" id="L159">        user.setPasswordHash(passwordEncoder.encode(rawTempPassword));</span>
+<span class="fc" id="L160">        user.setNom(dto.getNom().trim());</span>
+<span class="fc" id="L161">        user.setPrenom(dto.getPrenom().trim());</span>
+<span class="fc" id="L162">        user.setNumeroIdentification(dto.getNumeroIdentification().trim());</span>
+<span class="fc" id="L163">        user.setTelephone(dto.getTelephone());</span>
+<span class="fc" id="L164">        user.setCategorie(dto.getCategorie());</span>
+<span class="fc" id="L165">        user.setActif(true);</span>
+<span class="fc" id="L166">        user.setBloque(false);</span>
+<span class="fc" id="L167">        user.setDoitChangerMotDePasse(true); // Obligation stricte de changement au premier login</span>
+
+        // Attribution stricte du rôle Commission Électorale (jamais de rôle Super Admin hérité)
+<span class="fc" id="L170">        Role commissionRole = roleRepository.findByName(RoleName.ROLE_COMMISSION_ELECTORALE)</span>
+<span class="pc" id="L171">                .orElseGet(() -&gt; roleRepository.save(new Role(RoleName.ROLE_COMMISSION_ELECTORALE, &quot;Membre de la commission électorale&quot;)));</span>
+<span class="fc" id="L172">        user.setRoles(Set.of(commissionRole));</span>
+
+<span class="fc" id="L174">        User saved = userRepository.save(user);</span>
+<span class="fc" id="L175">        auditService.logEvent(&quot;COMMISSION_MEMBER_CREATED&quot;, &quot;Création du membre de commission électorale ID: &quot; + saved.getId() + &quot; (&quot; + saved.getEmail() + &quot;)&quot;, null, &quot;SUCCESS&quot;);</span>
+
+<span class="fc" id="L177">        log.info(&quot;Membre de commission électorale créé avec succès : ID={}, Email={}&quot;, saved.getId(), saved.getEmail());</span>
+
+<span class="fc" id="L179">        return new CommissionMemberResponseDto(</span>
+<span class="fc" id="L180">                saved.getId(),</span>
+<span class="fc" id="L181">                saved.getEmail(),</span>
+<span class="fc" id="L182">                saved.getNom(),</span>
+<span class="fc" id="L183">                saved.getPrenom(),</span>
+<span class="fc" id="L184">                saved.getNumeroIdentification(),</span>
+<span class="fc" id="L185">                saved.getTelephone(),</span>
+<span class="fc" id="L186">                saved.getCategorie(),</span>
+<span class="fc" id="L187">                Set.of(RoleName.ROLE_COMMISSION_ELECTORALE.name()),</span>
+                rawTempPassword,
+                &quot;Compte de la commission électorale créé avec succès. Le mot de passe temporaire doit être transmis hors-bande de manière confidentielle. Le renouvellement est obligatoire dès la première connexion.&quot;
+        );
+    }
+
+    /**
+     * Procédure administrative sécurisée de réinitialisation de mot de passe par le Super Administrateur.
+     */
+    @Transactional
+    public CommissionMemberResponseDto resetUserPasswordAdmin(Long userId) {
+<span class="nc" id="L198">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L199">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Utilisateur introuvable&quot;));</span>
+
+<span class="nc" id="L201">        String rawTempPassword = generateStrongPassword();</span>
+<span class="nc" id="L202">        user.setPasswordHash(passwordEncoder.encode(rawTempPassword));</span>
+<span class="nc" id="L203">        user.setDoitChangerMotDePasse(true);</span>
+<span class="nc" id="L204">        User saved = userRepository.save(user);</span>
+
+<span class="nc" id="L206">        auditService.logEvent(&quot;ADMIN_PASSWORD_RESET&quot;, &quot;Réinitialisation administrative du mot de passe pour l'utilisateur ID: &quot; + userId + &quot; (&quot; + user.getEmail() + &quot;)&quot;, null, &quot;SUCCESS&quot;);</span>
+
+<span class="nc" id="L208">        Set&lt;String&gt; roleNames = saved.getRoles().stream().map(r -&gt; r.getName().name()).collect(Collectors.toSet());</span>
+<span class="nc" id="L209">        return new CommissionMemberResponseDto(</span>
+<span class="nc" id="L210">                saved.getId(),</span>
+<span class="nc" id="L211">                saved.getEmail(),</span>
+<span class="nc" id="L212">                saved.getNom(),</span>
+<span class="nc" id="L213">                saved.getPrenom(),</span>
+<span class="nc" id="L214">                saved.getNumeroIdentification(),</span>
+<span class="nc" id="L215">                saved.getTelephone(),</span>
+<span class="nc" id="L216">                saved.getCategorie(),</span>
+                roleNames,
+                rawTempPassword,
+                &quot;Mot de passe temporaire régénéré avec succès. L'utilisateur devra obligatoirement le renouveler lors de sa prochaine connexion.&quot;
+        );
+    }
+
+    /**
+     * Renouvellement de mot de passe par l'utilisateur connecté (premier login ou changement volontaire).
+     */
+    @Transactional
+    public void changePassword(Long userId, ChangePasswordDto dto) {
+<span class="fc" id="L228">        User user = userRepository.findById(userId)</span>
+<span class="pc" id="L229">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Utilisateur introuvable&quot;));</span>
+
+<span class="pc bpc" id="L231" title="1 of 2 branches missed.">        if (!passwordEncoder.matches(dto.getOldPassword(), user.getPasswordHash())) {</span>
+<span class="nc" id="L232">            auditService.logEvent(&quot;PASSWORD_CHANGE_FAILED&quot;, &quot;Échec changement mot de passe : ancien mot de passe incorrect&quot;, null, &quot;FAILURE&quot;);</span>
+<span class="nc" id="L233">            throw new BusinessException(&quot;L'ancien mot de passe (ou mot de passe temporaire) est incorrect.&quot;);</span>
+        }
+
+<span class="pc bpc" id="L236" title="1 of 2 branches missed.">        if (!dto.getNewPassword().equals(dto.getConfirmPassword())) {</span>
+<span class="nc" id="L237">            throw new BusinessException(&quot;Le nouveau mot de passe et sa confirmation ne correspondent pas.&quot;);</span>
+        }
+
+<span class="pc bpc" id="L240" title="1 of 2 branches missed.">        if (passwordEncoder.matches(dto.getNewPassword(), user.getPasswordHash())) {</span>
+<span class="nc" id="L241">            throw new BusinessException(&quot;Le nouveau mot de passe doit être différent de l'ancien mot de passe.&quot;);</span>
+        }
+
+<span class="pc bpc" id="L244" title="1 of 2 branches missed.">        if (!PASSWORD_PATTERN.matcher(dto.getNewPassword()).matches()) {</span>
+<span class="nc" id="L245">            throw new BusinessException(&quot;Le mot de passe doit comporter au moins 8 caractères, dont au moins une majuscule, une minuscule, un chiffre et un caractère spécial (@#$%!&amp;*).&quot;);</span>
+        }
+
+<span class="fc" id="L248">        user.setPasswordHash(passwordEncoder.encode(dto.getNewPassword()));</span>
+<span class="fc" id="L249">        user.setDoitChangerMotDePasse(false);</span>
+<span class="fc" id="L250">        userRepository.save(user);</span>
+
+<span class="fc" id="L252">        auditService.logEvent(&quot;PASSWORD_CHANGED&quot;, &quot;Renouvellement réussi du mot de passe pour l'utilisateur ID: &quot; + user.getId(), null, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L253">    }</span>
+
+    /**
+     * Modification des rôles avec protection anti-escalade de privilèges.
+     */
+    @Transactional
+    public UserDto updateUserRoles(Long userId, Set&lt;String&gt; roleNames) {
+<span class="fc" id="L260">        Long currentUserId = getCurrentUserId();</span>
+<span class="pc bpc" id="L261" title="1 of 2 branches missed.">        if (userId.equals(currentUserId)) {</span>
+<span class="fc" id="L262">            auditService.logEvent(&quot;PRIVILEGE_ESCALATION_BLOCKED&quot;, &quot;Tentative d'auto-modification de rôles bloquée pour l'utilisateur ID: &quot; + userId, null, &quot;DENIED&quot;);</span>
+<span class="fc" id="L263">            throw new BusinessException(&quot;Opération interdite : vous ne pouvez pas modifier vos propres rôles.&quot;);</span>
+        }
+
+<span class="nc" id="L266">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L267">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Utilisateur introuvable&quot;));</span>
+
+<span class="nc" id="L269">        Set&lt;Role&gt; updatedRoles = new HashSet&lt;&gt;();</span>
+<span class="nc bnc" id="L270" title="All 2 branches missed.">        for (String roleStr : roleNames) {</span>
+<span class="nc" id="L271">            RoleName roleName = RoleName.valueOf(roleStr);</span>
+<span class="nc" id="L272">            Role role = roleRepository.findByName(roleName)</span>
+<span class="nc" id="L273">                    .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Rôle introuvable : &quot; + roleStr));</span>
+<span class="nc" id="L274">            updatedRoles.add(role);</span>
+<span class="nc" id="L275">        }</span>
+
+        // Règle métier : tout candidat conserve impérativement son droit de vote électoral (ROLE_ELECTEUR)
+<span class="nc bnc" id="L278" title="All 4 branches missed.">        if (updatedRoles.stream().anyMatch(r -&gt; r.getName() == RoleName.ROLE_CANDIDAT) &amp;&amp;</span>
+<span class="nc bnc" id="L279" title="All 4 branches missed.">            updatedRoles.stream().noneMatch(r -&gt; r.getName() == RoleName.ROLE_ELECTEUR)) {</span>
+<span class="nc" id="L280">            Role electeurRole = roleRepository.findByName(RoleName.ROLE_ELECTEUR)</span>
+<span class="nc" id="L281">                    .orElseGet(() -&gt; roleRepository.save(new Role(RoleName.ROLE_ELECTEUR, &quot;Électeur universitaire&quot;)));</span>
+<span class="nc" id="L282">            updatedRoles.add(electeurRole);</span>
+        }
+
+<span class="nc" id="L285">        user.setRoles(updatedRoles);</span>
+<span class="nc" id="L286">        User saved = userRepository.save(user);</span>
+<span class="nc" id="L287">        auditService.logEvent(&quot;USER_ROLES_UPDATED&quot;, &quot;Mise à jour des rôles pour l'utilisateur ID: &quot; + userId + &quot; -&gt; &quot; + roleNames, null, &quot;SUCCESS&quot;);</span>
+<span class="nc" id="L288">        return UserDto.fromEntity(saved);</span>
+    }
+
+    @Transactional
+    public UserDto toggleUserStatus(Long userId, boolean actif, boolean bloque) {
+<span class="nc" id="L293">        Long currentUserId = getCurrentUserId();</span>
+<span class="nc bnc" id="L294" title="All 2 branches missed.">        if (userId.equals(currentUserId)) {</span>
+<span class="nc" id="L295">            throw new BusinessException(&quot;Opération interdite : vous ne pouvez pas désactiver ou bloquer votre propre compte administrateur.&quot;);</span>
+        }
+
+<span class="nc" id="L298">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L299">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Utilisateur introuvable&quot;));</span>
+
+<span class="nc" id="L301">        user.setActif(actif);</span>
+<span class="nc" id="L302">        user.setBloque(bloque);</span>
+<span class="nc" id="L303">        User saved = userRepository.save(user);</span>
+
+<span class="nc" id="L305">        auditService.logEvent(&quot;USER_STATUS_TOGGLED&quot;, &quot;Statut utilisateur ID: &quot; + userId + &quot; mis à jour (actif=&quot; + actif + &quot;, bloque=&quot; + bloque + &quot;)&quot;, null, &quot;SUCCESS&quot;);</span>
+<span class="nc" id="L306">        return UserDto.fromEntity(saved);</span>
+    }
+
+    /**
+     * Désactivation sécurisée de tous les comptes de démonstration et synthétiques
+     * sans rupture de l'intégrité référentielle ni altération des scrutins réels.
+     */
+    @Transactional
+    public Map&lt;String, Object&gt; deactivateDemoAccounts() {
+<span class="fc" id="L315">        List&lt;User&gt; allUsers = userRepository.findAll();</span>
+<span class="fc" id="L316">        List&lt;String&gt; deactivatedEmails = new ArrayList&lt;&gt;();</span>
+
+<span class="fc bfc" id="L318" title="All 2 branches covered.">        for (User u : allUsers) {</span>
+<span class="fc bfc" id="L319" title="All 2 branches covered.">            if (isDemoUserAccount(u)) {</span>
+<span class="fc" id="L320">                u.setActif(false);</span>
+<span class="fc" id="L321">                u.setBloque(true);</span>
+<span class="fc" id="L322">                userRepository.save(u);</span>
+<span class="fc" id="L323">                deactivatedEmails.add(u.getEmail());</span>
+            }
+<span class="fc" id="L325">        }</span>
+
+<span class="fc" id="L327">        auditService.logEvent(&quot;DEMO_ACCOUNTS_DEACTIVATED&quot;, &quot;Désactivation des comptes de démonstration : &quot; + deactivatedEmails.size() + &quot; comptes désactivés&quot;, null, &quot;SUCCESS&quot;);</span>
+
+<span class="fc" id="L329">        Map&lt;String, Object&gt; result = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L330">        result.put(&quot;deactivatedCount&quot;, deactivatedEmails.size());</span>
+<span class="fc" id="L331">        result.put(&quot;deactivatedAccounts&quot;, deactivatedEmails);</span>
+<span class="fc" id="L332">        result.put(&quot;message&quot;, &quot;Tous les comptes de démonstration ont été désactivés et exclus de la connexion.&quot;);</span>
+<span class="fc" id="L333">        return result;</span>
+    }
+
+    /**
+     * Nettoyage définitif et audit approfondi des comptes de démonstration :
+     * - Comptes avec dépendances historiques (candidatures, émargements aVote=true, réclamations) :
+     *   Préservés pour garantir l'intégrité de l'urne et des résultats, mais désactivés définitivement,
+     *   bloqués, mot de passe invalidé de façon irréversible et données directes anonymisées.
+     * - Comptes sans aucune dépendance historique :
+     *   Supprimés proprement et définitivement de la base de données.
+     */
+    @Transactional
+    public Map&lt;String, Object&gt; purgeOrArchiveDemoAccounts() {
+<span class="fc" id="L346">        List&lt;User&gt; allUsers = userRepository.findAll();</span>
+<span class="fc" id="L347">        List&lt;String&gt; retainedArchivedEmails = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L348">        List&lt;String&gt; deletedSafeEmails = new ArrayList&lt;&gt;();</span>
+
+<span class="fc bfc" id="L350" title="All 2 branches covered.">        for (User u : allUsers) {</span>
+<span class="fc bfc" id="L351" title="All 2 branches covered.">            if (isDemoUserAccount(u)) {</span>
+<span class="fc" id="L352">                Long uid = u.getId();</span>
+<span class="fc bfc" id="L353" title="All 2 branches covered.">                boolean hasCandidacy = !candidacyRepository.findByCandidatId(uid).isEmpty();</span>
+<span class="fc" id="L354">                boolean hasVoted = eligibilityRepository.findByUserId(uid).stream()</span>
+<span class="fc" id="L355">                        .anyMatch(EligibilityRecord::isaVote);</span>
+<span class="fc bfc" id="L356" title="All 2 branches covered.">                boolean hasComplaints = !complaintRepository.findByUserId(uid).isEmpty();</span>
+
+<span class="pc bpc" id="L358" title="1 of 6 branches missed.">                if (hasCandidacy || hasVoted || hasComplaints) {</span>
+                    // DÉPENDANCE CRITIQUE -&gt; Conservation en archive morte (neutralisation irréversible)
+<span class="fc" id="L360">                    u.setActif(false);</span>
+<span class="fc" id="L361">                    u.setBloque(true);</span>
+<span class="fc" id="L362">                    u.setPasswordHash(&quot;REVOKED_HISTORICAL_RECORD_&quot; + UUID.randomUUID());</span>
+<span class="fc" id="L363">                    u.setDoitChangerMotDePasse(false);</span>
+<span class="fc" id="L364">                    u.setTelephone(null); // Anonymisation des données de contact direct</span>
+<span class="fc" id="L365">                    userRepository.save(u);</span>
+<span class="fc" id="L366">                    retainedArchivedEmails.add(u.getEmail());</span>
+<span class="fc" id="L367">                    log.warn(&quot;Compte démonstration avec dépendance historique archivé mort et neutralisé : {} (candidature: {}, voté: {}, réclamations: {})&quot;,</span>
+<span class="fc" id="L368">                            u.getEmail(), hasCandidacy, hasVoted, hasComplaints);</span>
+                } else {
+                    // AUCUNE DÉPENDANCE HISTORIQUE -&gt; Suppression sûre et définitive
+<span class="fc" id="L371">                    otpRepository.deleteByUserId(uid);</span>
+<span class="fc" id="L372">                    eligibilityRepository.deleteAll(eligibilityRepository.findByUserId(uid));</span>
+<span class="fc" id="L373">                    u.getRoles().clear();</span>
+<span class="fc" id="L374">                    userRepository.saveAndFlush(u);</span>
+<span class="fc" id="L375">                    userRepository.delete(u);</span>
+<span class="fc" id="L376">                    deletedSafeEmails.add(u.getEmail());</span>
+<span class="fc" id="L377">                    log.info(&quot;Compte démonstration sans dépendance historique supprimé définitivement : {}&quot;, u.getEmail());</span>
+                }
+            }
+<span class="fc" id="L380">        }</span>
+
+<span class="fc" id="L382">        auditService.logEvent(&quot;DEMO_ACCOUNTS_PURGED_AND_ARCHIVED&quot;,</span>
+<span class="fc" id="L383">                &quot;Nettoyage des comptes de démo : &quot; + deletedSafeEmails.size() + &quot; supprimés définitivement, &quot; + retainedArchivedEmails.size() + &quot; archivés morts avec intégrité préservée&quot;,</span>
+                null, &quot;SUCCESS&quot;);
+
+<span class="fc" id="L386">        Map&lt;String, Object&gt; result = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L387">        result.put(&quot;deletedSafeCount&quot;, deletedSafeEmails.size());</span>
+<span class="fc" id="L388">        result.put(&quot;deletedSafeAccounts&quot;, deletedSafeEmails);</span>
+<span class="fc" id="L389">        result.put(&quot;retainedArchivedCount&quot;, retainedArchivedEmails.size());</span>
+<span class="fc" id="L390">        result.put(&quot;retainedArchivedAccounts&quot;, retainedArchivedEmails);</span>
+<span class="fc" id="L391">        result.put(&quot;message&quot;, &quot;Nettoyage définitif des comptes démo effectué : les comptes sans dépendance ont été supprimés, les comptes liés à l'historique électoral ont été archivés et définitivement verrouillés.&quot;);</span>
+<span class="fc" id="L392">        return result;</span>
+    }
+
+    public boolean isDemoUserAccount(User user) {
+<span class="pc bpc" id="L396" title="2 of 4 branches missed.">        if (user == null || user.getEmail() == null) return false;</span>
+        // Protection absolue : ne JAMAIS désactiver un Super Administrateur
+<span class="pc bpc" id="L398" title="1 of 2 branches missed.">        if (user.getRoles() != null &amp;&amp; user.getRoles().stream()</span>
+<span class="fc bfc" id="L399" title="All 4 branches covered.">                .anyMatch(r -&gt; r.getName() == RoleName.ROLE_SUPER_ADMIN_ELECTORAL)) {</span>
+<span class="fc" id="L400">            return false;</span>
+        }
+<span class="fc" id="L402">        String email = user.getEmail().toLowerCase();</span>
+        // Protection absolue des comptes institutionnels officiels et des étudiants réels inscrits
+<span class="pc bpc" id="L404" title="1 of 2 branches missed.">        if (email.equals(&quot;admin.electoral@uasz.sn&quot;) ||</span>
+<span class="pc bpc" id="L405" title="1 of 2 branches missed.">            email.equals(&quot;cam.n@zig.univ.sn&quot;) ||</span>
+<span class="pc bpc" id="L406" title="1 of 2 branches missed.">            email.equals(&quot;ad.77@zig.univ.sn&quot;) ||</span>
+<span class="pc bpc" id="L407" title="1 of 2 branches missed.">            email.equals(&quot;k.d66@zig.univ.sn&quot;)) {</span>
+<span class="nc" id="L408">            return false;</span>
+        }
+<span class="pc bpc" id="L410" title="1 of 2 branches missed.">        String numId = user.getNumeroIdentification() != null ? user.getNumeroIdentification().toLowerCase() : &quot;&quot;;</span>
+<span class="pc bpc" id="L411" title="1 of 2 branches missed.">        return email.startsWith(&quot;etudiant1@&quot;) ||</span>
+<span class="pc bpc" id="L412" title="1 of 2 branches missed.">               email.startsWith(&quot;candidat1@&quot;) ||</span>
+<span class="pc bpc" id="L413" title="1 of 2 branches missed.">               email.startsWith(&quot;enseignant1@&quot;) ||</span>
+<span class="pc bpc" id="L414" title="1 of 2 branches missed.">               email.startsWith(&quot;commission@&quot;) ||</span>
+<span class="pc bpc" id="L415" title="1 of 2 branches missed.">               email.contains(&quot;synth_&quot;) ||</span>
+<span class="fc bfc" id="L416" title="All 2 branches covered.">               email.contains(&quot;test&quot;) ||</span>
+<span class="pc bpc" id="L417" title="1 of 2 branches missed.">               email.contains(&quot;audit&quot;) ||</span>
+<span class="fc bfc" id="L418" title="All 2 branches covered.">               email.contains(&quot;demo&quot;) ||</span>
+<span class="pc bpc" id="L419" title="1 of 2 branches missed.">               numId.contains(&quot;test&quot;) ||</span>
+<span class="pc bpc" id="L420" title="1 of 2 branches missed.">               numId.contains(&quot;audit&quot;) ||</span>
+<span class="pc bpc" id="L421" title="1 of 2 branches missed.">               numId.contains(&quot;demo&quot;);</span>
+    }
+
+    public static String generateStrongPassword() {
+<span class="fc" id="L425">        StringBuilder sb = new StringBuilder(14);</span>
+<span class="fc" id="L426">        sb.append(UPPER.charAt(RANDOM.nextInt(UPPER.length())));</span>
+<span class="fc" id="L427">        sb.append(LOWER.charAt(RANDOM.nextInt(LOWER.length())));</span>
+<span class="fc" id="L428">        sb.append(DIGITS.charAt(RANDOM.nextInt(DIGITS.length())));</span>
+<span class="fc" id="L429">        sb.append(SPECIAL.charAt(RANDOM.nextInt(SPECIAL.length())));</span>
+<span class="fc bfc" id="L430" title="All 2 branches covered.">        for (int i = 4; i &lt; 14; i++) {</span>
+<span class="fc" id="L431">            sb.append(ALL_CHARS.charAt(RANDOM.nextInt(ALL_CHARS.length())));</span>
+        }
+<span class="fc" id="L433">        List&lt;Character&gt; chars = sb.chars().mapToObj(c -&gt; (char) c).collect(Collectors.toList());</span>
+<span class="fc" id="L434">        Collections.shuffle(chars, RANDOM);</span>
+<span class="fc" id="L435">        StringBuilder res = new StringBuilder();</span>
+<span class="fc" id="L436">        chars.forEach(res::append);</span>
+<span class="fc" id="L437">        return res.toString();</span>
+    }
+
+    private Long getCurrentUserId() {
+<span class="fc" id="L441">        Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="pc bpc" id="L442" title="2 of 4 branches missed.">        if (auth != null &amp;&amp; auth.getPrincipal() instanceof UserPrincipal principal) {</span>
+<span class="fc" id="L443">            return principal.getId();</span>
+        }
+<span class="nc" id="L445">        return -1L;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

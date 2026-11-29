@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CandidateResultDto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.results</a> &gt; <span class="el_source">CandidateResultDto.java</span></div><h1>CandidateResultDto.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.results;
+
+public class CandidateResultDto {
+
+    private Long candidacyId;
+    private Long candidateUserId;
+    private String candidateNom;
+    private String candidatePrenom;
+    private String photoUrl;
+    private long voixObtenues;
+    private double pourcentage;
+
+<span class="fc" id="L13">    public CandidateResultDto() {</span>
+<span class="fc" id="L14">    }</span>
+
+    public CandidateResultDto(Long candidacyId, Long candidateUserId, String candidateNom, String candidatePrenom,
+<span class="fc" id="L17">                              String photoUrl, long voixObtenues, double pourcentage) {</span>
+<span class="fc" id="L18">        this.candidacyId = candidacyId;</span>
+<span class="fc" id="L19">        this.candidateUserId = candidateUserId;</span>
+<span class="fc" id="L20">        this.candidateNom = candidateNom;</span>
+<span class="fc" id="L21">        this.candidatePrenom = candidatePrenom;</span>
+<span class="fc" id="L22">        this.photoUrl = photoUrl;</span>
+<span class="fc" id="L23">        this.voixObtenues = voixObtenues;</span>
+<span class="fc" id="L24">        this.pourcentage = pourcentage;</span>
+<span class="fc" id="L25">    }</span>
+
+    public Long getCandidacyId() {
+<span class="fc" id="L28">        return candidacyId;</span>
+    }
+
+    public void setCandidacyId(Long candidacyId) {
+<span class="fc" id="L32">        this.candidacyId = candidacyId;</span>
+<span class="fc" id="L33">    }</span>
+
+    public Long getCandidateUserId() {
+<span class="fc" id="L36">        return candidateUserId;</span>
+    }
+
+    public void setCandidateUserId(Long candidateUserId) {
+<span class="fc" id="L40">        this.candidateUserId = candidateUserId;</span>
+<span class="fc" id="L41">    }</span>
+
+    public String getCandidateNom() {
+<span class="fc" id="L44">        return candidateNom;</span>
+    }
+
+    public void setCandidateNom(String candidateNom) {
+<span class="fc" id="L48">        this.candidateNom = candidateNom;</span>
+<span class="fc" id="L49">    }</span>
+
+    public String getCandidatePrenom() {
+<span class="fc" id="L52">        return candidatePrenom;</span>
+    }
+
+    public void setCandidatePrenom(String candidatePrenom) {
+<span class="fc" id="L56">        this.candidatePrenom = candidatePrenom;</span>
+<span class="fc" id="L57">    }</span>
+
+    public String getPhotoUrl() {
+<span class="fc" id="L60">        return photoUrl;</span>
+    }
+
+    public void setPhotoUrl(String photoUrl) {
+<span class="fc" id="L64">        this.photoUrl = photoUrl;</span>
+<span class="fc" id="L65">    }</span>
+
+    public long getVoixObtenues() {
+<span class="fc" id="L68">        return voixObtenues;</span>
+    }
+
+    public void setVoixObtenues(long voixObtenues) {
+<span class="fc" id="L72">        this.voixObtenues = voixObtenues;</span>
+<span class="fc" id="L73">    }</span>
+
+    public double getPourcentage() {
+<span class="fc" id="L76">        return pourcentage;</span>
+    }
+
+    public void setPourcentage(double pourcentage) {
+<span class="fc" id="L80">        this.pourcentage = pourcentage;</span>
+<span class="fc" id="L81">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

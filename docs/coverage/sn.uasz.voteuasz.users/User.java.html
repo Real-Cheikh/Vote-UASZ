@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>User.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.users</a> &gt; <span class="el_source">User.java</span></div><h1>User.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.users;
+
+import jakarta.persistence.*;
+import sn.uasz.voteuasz.roles.Role;
+
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
+
+@Entity
+@Table(name = &quot;users&quot;)
+public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 120)
+    private String email;
+
+    @Column(name = &quot;password_hash&quot;, nullable = false)
+    private String passwordHash;
+
+    @Column(nullable = false, length = 80)
+    private String nom;
+
+    @Column(nullable = false, length = 80)
+    private String prenom;
+
+    @Column(name = &quot;numero_identification&quot;, unique = true, length = 50)
+    private String numeroIdentification; // Numéro étudiant (ex: 20210045) ou matricule personnel UASZ
+
+    @Column(length = 30)
+    private String telephone;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private UserCategory categorie;
+
+<span class="fc" id="L40">    @Column(nullable = false)</span>
+    private boolean actif = true;
+
+<span class="fc" id="L43">    @Column(nullable = false)</span>
+    private boolean bloque = false;
+
+<span class="fc" id="L46">    @Column(name = &quot;doit_changer_mot_de_passe&quot;, nullable = false)</span>
+    private boolean doitChangerMotDePasse = false;
+
+<span class="fc" id="L49">    @Column(name = &quot;date_creation&quot;, nullable = false, updatable = false)</span>
+<span class="fc" id="L50">    private LocalDateTime dateCreation = LocalDateTime.now();</span>
+
+    @Column(name = &quot;derniere_connexion&quot;)
+    private LocalDateTime derniereConnexion;
+
+<span class="fc" id="L55">    @ManyToMany(fetch = FetchType.EAGER)</span>
+    @JoinTable(
+            name = &quot;user_roles&quot;,
+            joinColumns = @JoinColumn(name = &quot;user_id&quot;),
+            inverseJoinColumns = @JoinColumn(name = &quot;role_id&quot;)
+    )
+    private Set&lt;Role&gt; roles = new HashSet&lt;&gt;();
+
+<span class="fc" id="L63">    public User() {</span>
+<span class="fc" id="L64">    }</span>
+
+    public User(String email, String passwordHash, String nom, String prenom, String numeroIdentification,
+<span class="fc" id="L67">                String telephone, UserCategory categorie) {</span>
+<span class="fc" id="L68">        this.email = email;</span>
+<span class="fc" id="L69">        this.passwordHash = passwordHash;</span>
+<span class="fc" id="L70">        this.nom = nom;</span>
+<span class="fc" id="L71">        this.prenom = prenom;</span>
+<span class="fc" id="L72">        this.numeroIdentification = numeroIdentification;</span>
+<span class="fc" id="L73">        this.telephone = telephone;</span>
+<span class="fc" id="L74">        this.categorie = categorie;</span>
+<span class="fc" id="L75">        this.actif = true;</span>
+<span class="fc" id="L76">        this.bloque = false;</span>
+<span class="fc" id="L77">        this.dateCreation = LocalDateTime.now();</span>
+<span class="fc" id="L78">    }</span>
+
+    // Getters et Setters
+    public Long getId() {
+<span class="fc" id="L82">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="nc" id="L86">        this.id = id;</span>
+<span class="nc" id="L87">    }</span>
+
+    public String getEmail() {
+<span class="fc" id="L90">        return email;</span>
+    }
+
+    public void setEmail(String email) {
+<span class="fc" id="L94">        this.email = email;</span>
+<span class="fc" id="L95">    }</span>
+
+    public String getPasswordHash() {
+<span class="fc" id="L98">        return passwordHash;</span>
+    }
+
+    public void setPasswordHash(String passwordHash) {
+<span class="fc" id="L102">        this.passwordHash = passwordHash;</span>
+<span class="fc" id="L103">    }</span>
+
+    public String getNom() {
+<span class="fc" id="L106">        return nom;</span>
+    }
+
+    public void setNom(String nom) {
+<span class="fc" id="L110">        this.nom = nom;</span>
+<span class="fc" id="L111">    }</span>
+
+    public String getPrenom() {
+<span class="fc" id="L114">        return prenom;</span>
+    }
+
+    public void setPrenom(String prenom) {
+<span class="fc" id="L118">        this.prenom = prenom;</span>
+<span class="fc" id="L119">    }</span>
+
+    public String getNumeroIdentification() {
+<span class="fc" id="L122">        return numeroIdentification;</span>
+    }
+
+    public void setNumeroIdentification(String numeroIdentification) {
+<span class="fc" id="L126">        this.numeroIdentification = numeroIdentification;</span>
+<span class="fc" id="L127">    }</span>
+
+    public String getTelephone() {
+<span class="fc" id="L130">        return telephone;</span>
+    }
+
+    public void setTelephone(String telephone) {
+<span class="fc" id="L134">        this.telephone = telephone;</span>
+<span class="fc" id="L135">    }</span>
+
+    public UserCategory getCategorie() {
+<span class="fc" id="L138">        return categorie;</span>
+    }
+
+    public void setCategorie(UserCategory categorie) {
+<span class="fc" id="L142">        this.categorie = categorie;</span>
+<span class="fc" id="L143">    }</span>
+
+    public boolean isActif() {
+<span class="fc" id="L146">        return actif;</span>
+    }
+
+    public void setActif(boolean actif) {
+<span class="fc" id="L150">        this.actif = actif;</span>
+<span class="fc" id="L151">    }</span>
+
+    public boolean isBloque() {
+<span class="fc" id="L154">        return bloque;</span>
+    }
+
+    public void setBloque(boolean bloque) {
+<span class="fc" id="L158">        this.bloque = bloque;</span>
+<span class="fc" id="L159">    }</span>
+
+    public boolean isDoitChangerMotDePasse() {
+<span class="fc" id="L162">        return doitChangerMotDePasse;</span>
+    }
+
+    public void setDoitChangerMotDePasse(boolean doitChangerMotDePasse) {
+<span class="fc" id="L166">        this.doitChangerMotDePasse = doitChangerMotDePasse;</span>
+<span class="fc" id="L167">    }</span>
+
+    public LocalDateTime getDateCreation() {
+<span class="fc" id="L170">        return dateCreation;</span>
+    }
+
+    public void setDateCreation(LocalDateTime dateCreation) {
+<span class="nc" id="L174">        this.dateCreation = dateCreation;</span>
+<span class="nc" id="L175">    }</span>
+
+    public LocalDateTime getDerniereConnexion() {
+<span class="fc" id="L178">        return derniereConnexion;</span>
+    }
+
+    public void setDerniereConnexion(LocalDateTime derniereConnexion) {
+<span class="fc" id="L182">        this.derniereConnexion = derniereConnexion;</span>
+<span class="fc" id="L183">    }</span>
+
+    public Set&lt;Role&gt; getRoles() {
+<span class="fc" id="L186">        return roles;</span>
+    }
+
+    public void setRoles(Set&lt;Role&gt; roles) {
+<span class="fc" id="L190">        this.roles = roles;</span>
+<span class="fc" id="L191">    }</span>
+
+    public void addRole(Role role) {
+<span class="fc" id="L194">        this.roles.add(role);</span>
+<span class="fc" id="L195">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

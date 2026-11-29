@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JwtTokenProvider.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.security</a> &gt; <span class="el_source">JwtTokenProvider.java</span></div><h1>JwtTokenProvider.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.security;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.stereotype.Component;
+import sn.uasz.voteuasz.users.User;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Component
+public class JwtTokenProvider {
+
+<span class="fc" id="L24">    private static final Logger log = LoggerFactory.getLogger(JwtTokenProvider.class);</span>
+
+    private final SecretKey secretKey;
+    private final long tokenValidityInMilliseconds;
+    private final long refreshTokenValidityInMilliseconds;
+
+    public JwtTokenProvider(
+            @Value(&quot;${app.jwt.secret}&quot;) String secret,
+            @Value(&quot;${app.jwt.expiration-ms:900000}&quot;) long tokenValidityInMilliseconds,
+<span class="fc" id="L33">            @Value(&quot;${app.jwt.refresh-expiration-ms:86400000}&quot;) long refreshTokenValidityInMilliseconds) {</span>
+        // Dérivation d'une clé cryptographique sécurisée HMAC-SHA256
+<span class="fc" id="L35">        byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">        if (keyBytes.length &lt; 32) {</span>
+<span class="nc" id="L37">            throw new IllegalArgumentException(&quot;Le secret JWT doit comporter au moins 256 bits (32 caractères)&quot;);</span>
+        }
+<span class="fc" id="L39">        this.secretKey = Keys.hmacShaKeyFor(keyBytes);</span>
+<span class="fc" id="L40">        this.tokenValidityInMilliseconds = tokenValidityInMilliseconds;</span>
+<span class="fc" id="L41">        this.refreshTokenValidityInMilliseconds = refreshTokenValidityInMilliseconds;</span>
+<span class="fc" id="L42">    }</span>
+
+    public String generateAccessToken(User user) {
+<span class="fc" id="L45">        Date now = new Date();</span>
+<span class="fc" id="L46">        Date validity = new Date(now.getTime() + tokenValidityInMilliseconds);</span>
+
+<span class="fc" id="L48">        List&lt;String&gt; roles = user.getRoles().stream()</span>
+<span class="fc" id="L49">                .map(r -&gt; r.getName().name())</span>
+<span class="fc" id="L50">                .collect(Collectors.toList());</span>
+
+<span class="fc" id="L52">        return Jwts.builder()</span>
+<span class="fc" id="L53">                .subject(user.getEmail())</span>
+<span class="fc" id="L54">                .claim(&quot;userId&quot;, user.getId())</span>
+<span class="fc" id="L55">                .claim(&quot;nom&quot;, user.getNom())</span>
+<span class="fc" id="L56">                .claim(&quot;prenom&quot;, user.getPrenom())</span>
+<span class="fc" id="L57">                .claim(&quot;roles&quot;, roles)</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">                .claim(&quot;categorie&quot;, user.getCategorie() != null ? user.getCategorie().name() : null)</span>
+<span class="fc" id="L59">                .issuedAt(now)</span>
+<span class="fc" id="L60">                .expiration(validity)</span>
+<span class="fc" id="L61">                .signWith(secretKey, Jwts.SIG.HS256)</span>
+<span class="fc" id="L62">                .compact();</span>
+    }
+
+    public String generateRefreshToken(User user) {
+<span class="fc" id="L66">        Date now = new Date();</span>
+<span class="fc" id="L67">        Date validity = new Date(now.getTime() + refreshTokenValidityInMilliseconds);</span>
+
+<span class="fc" id="L69">        return Jwts.builder()</span>
+<span class="fc" id="L70">                .subject(user.getEmail())</span>
+<span class="fc" id="L71">                .claim(&quot;userId&quot;, user.getId())</span>
+<span class="fc" id="L72">                .claim(&quot;tokenType&quot;, &quot;REFRESH&quot;)</span>
+<span class="fc" id="L73">                .issuedAt(now)</span>
+<span class="fc" id="L74">                .expiration(validity)</span>
+<span class="fc" id="L75">                .signWith(secretKey, Jwts.SIG.HS256)</span>
+<span class="fc" id="L76">                .compact();</span>
+    }
+
+    public String getUsernameFromToken(String token) {
+<span class="nc" id="L80">        Claims claims = getClaimsFromToken(token);</span>
+<span class="nc bnc" id="L81" title="All 2 branches missed.">        return claims != null ? claims.getSubject() : null;</span>
+    }
+
+    public Long getUserIdFromToken(String token) {
+<span class="nc" id="L85">        Claims claims = getClaimsFromToken(token);</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">        return claims != null ? claims.get(&quot;userId&quot;, Long.class) : null;</span>
+    }
+
+    public boolean validateToken(String token) {
+        try {
+<span class="nc" id="L91">            Jwts.parser()</span>
+<span class="nc" id="L92">                    .verifyWith(secretKey)</span>
+<span class="nc" id="L93">                    .build()</span>
+<span class="nc" id="L94">                    .parseSignedClaims(token);</span>
+<span class="nc" id="L95">            return true;</span>
+<span class="nc" id="L96">        } catch (JwtException | IllegalArgumentException e) {</span>
+<span class="nc" id="L97">            log.warn(&quot;Jeton JWT invalide ou expiré : {}&quot;, e.getMessage());</span>
+<span class="nc" id="L98">            return false;</span>
+        }
+    }
+
+    public Claims getClaimsFromToken(String token) {
+        try {
+<span class="nc" id="L104">            return Jwts.parser()</span>
+<span class="nc" id="L105">                    .verifyWith(secretKey)</span>
+<span class="nc" id="L106">                    .build()</span>
+<span class="nc" id="L107">                    .parseSignedClaims(token)</span>
+<span class="nc" id="L108">                    .getPayload();</span>
+<span class="nc" id="L109">        } catch (JwtException | IllegalArgumentException e) {</span>
+<span class="nc" id="L110">            log.error(&quot;Impossible d'extraire les réclamations du jeton JWT : {}&quot;, e.getMessage());</span>
+<span class="nc" id="L111">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

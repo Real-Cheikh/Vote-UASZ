@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CandidateDocumentDto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.candidacies</a> &gt; <span class="el_source">CandidateDocumentDto.java</span></div><h1>CandidateDocumentDto.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.candidacies;
+
+import java.time.OffsetDateTime;
+
+public class CandidateDocumentDto {
+    private Long id;
+    private DocumentType typeDocument;
+    private String nomFichierOriginal;
+    private String cheminFichier;
+    private String typeMime;
+    private Long tailleOctets;
+    private OffsetDateTime dateUpload;
+
+<span class="nc" id="L14">    public CandidateDocumentDto() {</span>
+<span class="nc" id="L15">    }</span>
+
+    public static CandidateDocumentDto fromEntity(CandidateDocument doc) {
+<span class="nc" id="L18">        CandidateDocumentDto dto = new CandidateDocumentDto();</span>
+<span class="nc" id="L19">        dto.setId(doc.getId());</span>
+<span class="nc" id="L20">        dto.setTypeDocument(doc.getTypeDocument());</span>
+<span class="nc" id="L21">        dto.setNomFichierOriginal(doc.getNomFichierOriginal());</span>
+<span class="nc" id="L22">        dto.setCheminFichier(doc.getCheminFichier());</span>
+<span class="nc" id="L23">        dto.setTypeMime(doc.getTypeMime());</span>
+<span class="nc" id="L24">        dto.setTailleOctets(doc.getTailleOctets());</span>
+<span class="nc" id="L25">        dto.setDateUpload(doc.getDateUpload());</span>
+<span class="nc" id="L26">        return dto;</span>
+    }
+
+    public Long getId() {
+<span class="nc" id="L30">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="nc" id="L34">        this.id = id;</span>
+<span class="nc" id="L35">    }</span>
+
+    public DocumentType getTypeDocument() {
+<span class="nc" id="L38">        return typeDocument;</span>
+    }
+
+    public void setTypeDocument(DocumentType typeDocument) {
+<span class="nc" id="L42">        this.typeDocument = typeDocument;</span>
+<span class="nc" id="L43">    }</span>
+
+    public String getNomFichierOriginal() {
+<span class="nc" id="L46">        return nomFichierOriginal;</span>
+    }
+
+    public void setNomFichierOriginal(String nomFichierOriginal) {
+<span class="nc" id="L50">        this.nomFichierOriginal = nomFichierOriginal;</span>
+<span class="nc" id="L51">    }</span>
+
+    public String getCheminFichier() {
+<span class="nc" id="L54">        return cheminFichier;</span>
+    }
+
+    public void setCheminFichier(String cheminFichier) {
+<span class="nc" id="L58">        this.cheminFichier = cheminFichier;</span>
+<span class="nc" id="L59">    }</span>
+
+    public String getTypeMime() {
+<span class="nc" id="L62">        return typeMime;</span>
+    }
+
+    public void setTypeMime(String typeMime) {
+<span class="nc" id="L66">        this.typeMime = typeMime;</span>
+<span class="nc" id="L67">    }</span>
+
+    public Long getTailleOctets() {
+<span class="nc" id="L70">        return tailleOctets;</span>
+    }
+
+    public void setTailleOctets(Long tailleOctets) {
+<span class="nc" id="L74">        this.tailleOctets = tailleOctets;</span>
+<span class="nc" id="L75">    }</span>
+
+    public OffsetDateTime getDateUpload() {
+<span class="nc" id="L78">        return dateUpload;</span>
+    }
+
+    public void setDateUpload(OffsetDateTime dateUpload) {
+<span class="nc" id="L82">        this.dateUpload = dateUpload;</span>
+<span class="nc" id="L83">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

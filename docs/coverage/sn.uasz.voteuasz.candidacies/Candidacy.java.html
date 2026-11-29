@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Candidacy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.candidacies</a> &gt; <span class="el_source">Candidacy.java</span></div><h1>Candidacy.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.candidacies;
+
+import jakarta.persistence.*;
+import sn.uasz.voteuasz.elections.Election;
+import sn.uasz.voteuasz.users.User;
+
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = &quot;candidacies&quot;, uniqueConstraints = {
+        @UniqueConstraint(name = &quot;uk_candidacies_election_user&quot;, columnNames = {&quot;election_id&quot;, &quot;candidat_id&quot;})
+})
+public class Candidacy {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;election_id&quot;, nullable = false)
+    private Election election;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = &quot;candidat_id&quot;, nullable = false)
+    private User candidat;
+
+    @Column(name = &quot;profession_foi&quot;, columnDefinition = &quot;TEXT&quot;)
+    private String professionFoi;
+
+    @Column(columnDefinition = &quot;TEXT&quot;)
+    private String biographie;
+
+    @Column(name = &quot;photo_url&quot;, length = 255)
+    private String photoUrl;
+
+<span class="fc" id="L38">    @Enumerated(EnumType.STRING)</span>
+    @Column(nullable = false, length = 30)
+    private CandidacyStatus statut = CandidacyStatus.SUBMITTED;
+
+    @Column(name = &quot;motif_decision&quot;, columnDefinition = &quot;TEXT&quot;)
+    private String motifDecision;
+
+    @Column(name = &quot;date_decision&quot;)
+    private OffsetDateTime dateDecision;
+
+<span class="fc" id="L48">    @Column(name = &quot;date_soumission&quot;, nullable = false, updatable = false)</span>
+<span class="fc" id="L49">    private OffsetDateTime dateSoumission = OffsetDateTime.now();</span>
+
+<span class="fc" id="L51">    @OneToMany(mappedBy = &quot;candidacy&quot;, cascade = CascadeType.ALL, orphanRemoval = true)</span>
+    private List&lt;CandidateDocument&gt; documents = new ArrayList&lt;&gt;();
+
+<span class="fc" id="L54">    public Candidacy() {</span>
+<span class="fc" id="L55">    }</span>
+
+    public Long getId() {
+<span class="fc" id="L58">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="nc" id="L62">        this.id = id;</span>
+<span class="nc" id="L63">    }</span>
+
+    public Election getElection() {
+<span class="fc" id="L66">        return election;</span>
+    }
+
+    public void setElection(Election election) {
+<span class="fc" id="L70">        this.election = election;</span>
+<span class="fc" id="L71">    }</span>
+
+    public User getCandidat() {
+<span class="fc" id="L74">        return candidat;</span>
+    }
+
+    public void setCandidat(User candidat) {
+<span class="fc" id="L78">        this.candidat = candidat;</span>
+<span class="fc" id="L79">    }</span>
+
+    public String getProfessionFoi() {
+<span class="fc" id="L82">        return professionFoi;</span>
+    }
+
+    public void setProfessionFoi(String professionFoi) {
+<span class="fc" id="L86">        this.professionFoi = professionFoi;</span>
+<span class="fc" id="L87">    }</span>
+
+    public String getBiographie() {
+<span class="fc" id="L90">        return biographie;</span>
+    }
+
+    public void setBiographie(String biographie) {
+<span class="fc" id="L94">        this.biographie = biographie;</span>
+<span class="fc" id="L95">    }</span>
+
+    public String getPhotoUrl() {
+<span class="fc" id="L98">        return photoUrl;</span>
+    }
+
+    public void setPhotoUrl(String photoUrl) {
+<span class="nc" id="L102">        this.photoUrl = photoUrl;</span>
+<span class="nc" id="L103">    }</span>
+
+    public CandidacyStatus getStatut() {
+<span class="fc" id="L106">        return statut;</span>
+    }
+
+    public void setStatut(CandidacyStatus statut) {
+<span class="fc" id="L110">        this.statut = statut;</span>
+<span class="fc" id="L111">    }</span>
+
+    public String getMotifDecision() {
+<span class="fc" id="L114">        return motifDecision;</span>
+    }
+
+    public void setMotifDecision(String motifDecision) {
+<span class="nc" id="L118">        this.motifDecision = motifDecision;</span>
+<span class="nc" id="L119">    }</span>
+
+    public OffsetDateTime getDateDecision() {
+<span class="fc" id="L122">        return dateDecision;</span>
+    }
+
+    public void setDateDecision(OffsetDateTime dateDecision) {
+<span class="fc" id="L126">        this.dateDecision = dateDecision;</span>
+<span class="fc" id="L127">    }</span>
+
+    public OffsetDateTime getDateSoumission() {
+<span class="fc" id="L130">        return dateSoumission;</span>
+    }
+
+    public void setDateSoumission(OffsetDateTime dateSoumission) {
+<span class="fc" id="L134">        this.dateSoumission = dateSoumission;</span>
+<span class="fc" id="L135">    }</span>
+
+    public List&lt;CandidateDocument&gt; getDocuments() {
+<span class="fc" id="L138">        return documents;</span>
+    }
+
+    public void setDocuments(List&lt;CandidateDocument&gt; documents) {
+<span class="nc" id="L142">        this.documents = documents;</span>
+<span class="nc" id="L143">    }</span>
+
+    public void addDocument(CandidateDocument doc) {
+<span class="nc" id="L146">        this.documents.add(doc);</span>
+<span class="nc" id="L147">        doc.setCandidacy(this);</span>
+<span class="nc" id="L148">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

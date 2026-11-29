@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ResultsService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.results</a> &gt; <span class="el_source">ResultsService.java</span></div><h1>ResultsService.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.results;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import sn.uasz.voteuasz.audit.AuditService;
+import sn.uasz.voteuasz.candidacies.Candidacy;
+import sn.uasz.voteuasz.candidacies.CandidacyRepository;
+import sn.uasz.voteuasz.candidacies.CandidacyStatus;
+import sn.uasz.voteuasz.common.BusinessException;
+import sn.uasz.voteuasz.common.ResourceNotFoundException;
+import sn.uasz.voteuasz.elections.Election;
+import sn.uasz.voteuasz.elections.ElectionRepository;
+import sn.uasz.voteuasz.elections.ElectionStatus;
+import sn.uasz.voteuasz.eligibility.EligibilityRepository;
+import sn.uasz.voteuasz.voting.BallotRepository;
+
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Service
+public class ResultsService {
+
+<span class="fc" id="L31">    private static final Logger log = LoggerFactory.getLogger(ResultsService.class);</span>
+
+    private final ElectionResultRepository resultRepository;
+    private final ElectionRepository electionRepository;
+    private final BallotRepository ballotRepository;
+    private final CandidacyRepository candidacyRepository;
+    private final EligibilityRepository eligibilityRepository;
+    private final SimpMessagingTemplate messagingTemplate;
+    private final AuditService auditService;
+    private final ObjectMapper objectMapper;
+
+    public ResultsService(ElectionResultRepository resultRepository,
+                          ElectionRepository electionRepository,
+                          BallotRepository ballotRepository,
+                          CandidacyRepository candidacyRepository,
+                          EligibilityRepository eligibilityRepository,
+                          SimpMessagingTemplate messagingTemplate,
+                          AuditService auditService,
+<span class="fc" id="L49">                          ObjectMapper objectMapper) {</span>
+<span class="fc" id="L50">        this.resultRepository = resultRepository;</span>
+<span class="fc" id="L51">        this.electionRepository = electionRepository;</span>
+<span class="fc" id="L52">        this.ballotRepository = ballotRepository;</span>
+<span class="fc" id="L53">        this.candidacyRepository = candidacyRepository;</span>
+<span class="fc" id="L54">        this.eligibilityRepository = eligibilityRepository;</span>
+<span class="fc" id="L55">        this.messagingTemplate = messagingTemplate;</span>
+<span class="fc" id="L56">        this.auditService = auditService;</span>
+<span class="fc" id="L57">        this.objectMapper = objectMapper;</span>
+<span class="fc" id="L58">    }</span>
+
+    /**
+     * Dépouillement officiel des votes : agrégation stricte et vérifiable des bulletins réels.
+     */
+    @Transactional
+    public ElectionResultDto countVotes(Long electionId) {
+<span class="fc" id="L65">        Election election = electionRepository.findById(electionId)</span>
+<span class="pc" id="L66">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Scrutin introuvable : &quot; + electionId));</span>
+
+<span class="pc bpc" id="L68" title="3 of 4 branches missed.">        if (election.getStatut() != ElectionStatus.VOTING_CLOSED &amp;&amp; election.getStatut() != ElectionStatus.COUNTING) {</span>
+<span class="nc" id="L69">            throw new BusinessException(&quot;Le dépouillement ne peut s'effectuer que lorsque le scrutin est clôturé (VOTING_CLOSED)&quot;);</span>
+        }
+
+<span class="fc" id="L72">        election.setStatut(ElectionStatus.COUNTING);</span>
+<span class="fc" id="L73">        electionRepository.save(election);</span>
+
+        // Récupération des chiffres réels du scrutin
+<span class="fc" id="L76">        int inscrits = (int) eligibilityRepository.countByElectionIdAndEligibleTrue(electionId);</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        if (inscrits == 0) {</span>
+<span class="fc" id="L78">            inscrits = 1; // Évite la division par zéro en cas d'effectif non pré-chargé</span>
+        }
+
+<span class="fc" id="L81">        int votants = (int) ballotRepository.countByElectionId(electionId);</span>
+<span class="fc" id="L82">        int blancs = (int) ballotRepository.countByElectionIdAndEstBlancTrue(electionId);</span>
+<span class="fc" id="L83">        int valides = votants - blancs;</span>
+
+<span class="fc" id="L85">        double participation = Math.round(((double) votants / inscrits * 100.0) * 100.0) / 100.0;</span>
+
+        // Calcul des voix par candidat
+<span class="fc" id="L88">        List&lt;Candidacy&gt; candidacies = candidacyRepository.findByElectionIdAndStatut(electionId, CandidacyStatus.VALIDATED);</span>
+<span class="fc" id="L89">        List&lt;CandidateResultDto&gt; candidateResults = new ArrayList&lt;&gt;();</span>
+
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        for (Candidacy cand : candidacies) {</span>
+<span class="fc" id="L92">            long voix = ballotRepository.countByElectionIdAndCandidacyId(electionId, cand.getId());</span>
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">            double pct = (valides &gt; 0) ? Math.round(((double) voix / valides * 100.0) * 100.0) / 100.0 : 0.0;</span>
+
+<span class="fc" id="L95">            CandidateResultDto cr = new CandidateResultDto(</span>
+<span class="fc" id="L96">                    cand.getId(),</span>
+<span class="fc" id="L97">                    cand.getCandidat().getId(),</span>
+<span class="fc" id="L98">                    cand.getCandidat().getNom(),</span>
+<span class="fc" id="L99">                    cand.getCandidat().getPrenom(),</span>
+<span class="fc" id="L100">                    cand.getPhotoUrl(),</span>
+                    voix,
+                    pct
+            );
+<span class="fc" id="L104">            candidateResults.add(cr);</span>
+<span class="fc" id="L105">        }</span>
+
+        // Sérialisation JSON des résultats détaillés
+        String jsonResultats;
+        try {
+<span class="fc" id="L110">            jsonResultats = objectMapper.writeValueAsString(candidateResults);</span>
+<span class="nc" id="L111">        } catch (Exception e) {</span>
+<span class="nc" id="L112">            throw new BusinessException(&quot;Erreur de sérialisation des résultats du dépouillement&quot;, e);</span>
+<span class="fc" id="L113">        }</span>
+
+<span class="fc" id="L115">        ElectionResult result = resultRepository.findByElectionId(electionId)</span>
+<span class="fc" id="L116">                .orElse(new ElectionResult());</span>
+
+<span class="fc" id="L118">        result.setElection(election);</span>
+<span class="fc" id="L119">        result.setInscritsTotal(inscrits);</span>
+<span class="fc" id="L120">        result.setVotantsTotal(votants);</span>
+<span class="fc" id="L121">        result.setBulletinsBlancs(blancs);</span>
+<span class="fc" id="L122">        result.setBulletinsValides(valides);</span>
+<span class="fc" id="L123">        result.setTauxParticipation(participation);</span>
+<span class="fc" id="L124">        result.setDonneesCandidatsJson(jsonResultats);</span>
+<span class="fc" id="L125">        result.setStatutDepouillement(CountingStatus.VALIDATED);</span>
+<span class="fc" id="L126">        result.setDateDepouillement(OffsetDateTime.now());</span>
+<span class="fc" id="L127">        result.setDateValidation(OffsetDateTime.now());</span>
+
+<span class="fc" id="L129">        ElectionResult saved = resultRepository.save(result);</span>
+<span class="fc" id="L130">        auditService.logEvent(&quot;VOTES_COUNTED&quot;, String.format(&quot;Dépouillement terminé : %d votants, %d valides&quot;, votants, valides), electionId, &quot;SUCCESS&quot;);</span>
+
+<span class="fc" id="L132">        return mapToDto(saved, candidateResults);</span>
+    }
+
+    /**
+     * Publication officielle des résultats par la Commission Électorale.
+     * Déclenche la diffusion en temps réel via WebSocket STOMP.
+     */
+    @Transactional
+    public ElectionResultDto publishResults(Long electionId) {
+<span class="fc" id="L141">        Election election = electionRepository.findById(electionId)</span>
+<span class="pc" id="L142">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Scrutin introuvable : &quot; + electionId));</span>
+
+<span class="fc" id="L144">        ElectionResult result = resultRepository.findByElectionId(electionId)</span>
+<span class="pc" id="L145">                .orElseThrow(() -&gt; new BusinessException(&quot;Le dépouillement doit impérativement être validé avant la publication officielle&quot;));</span>
+
+<span class="fc" id="L147">        election.setStatut(ElectionStatus.RESULTS_PUBLISHED);</span>
+<span class="fc" id="L148">        electionRepository.save(election);</span>
+
+<span class="fc" id="L150">        result.setStatutDepouillement(CountingStatus.PUBLISHED);</span>
+<span class="fc" id="L151">        ElectionResult saved = resultRepository.save(result);</span>
+
+<span class="fc" id="L153">        List&lt;CandidateResultDto&gt; candidates = deserializeCandidateResults(saved.getDonneesCandidatsJson());</span>
+<span class="fc" id="L154">        ElectionResultDto dto = mapToDto(saved, candidates);</span>
+
+        // Diffusion temps réel sur le canal WebSocket public du scrutin
+        try {
+<span class="fc" id="L158">            messagingTemplate.convertAndSend(&quot;/topic/results/&quot; + electionId, dto);</span>
+<span class="fc" id="L159">            messagingTemplate.convertAndSend(&quot;/topic/results/summary&quot;, dto);</span>
+<span class="fc" id="L160">            log.info(&quot;Résultats officiels diffusés via WebSocket STOMP pour l'élection ID : {}&quot;, electionId);</span>
+<span class="nc" id="L161">        } catch (Exception e) {</span>
+<span class="nc" id="L162">            log.warn(&quot;Impossible de diffuser les résultats sur WebSocket : {}&quot;, e.getMessage());</span>
+<span class="fc" id="L163">        }</span>
+
+<span class="fc" id="L165">        auditService.logEvent(&quot;RESULTS_PUBLISHED&quot;, &quot;Publication officielle des résultats du scrutin&quot;, electionId, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L166">        return dto;</span>
+    }
+
+    /**
+     * Consultation publique des résultats (interdite avant publication officielle).
+     */
+    @Transactional(readOnly = true)
+    public ElectionResultDto getPublicResults(Long electionId) {
+<span class="fc" id="L174">        Election election = electionRepository.findById(electionId)</span>
+<span class="pc" id="L175">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Scrutin introuvable : &quot; + electionId));</span>
+
+<span class="pc bpc" id="L177" title="1 of 4 branches missed.">        if (election.getStatut() != ElectionStatus.RESULTS_PUBLISHED &amp;&amp; election.getStatut() != ElectionStatus.ARCHIVED) {</span>
+<span class="fc" id="L178">            throw new BusinessException(&quot;Les résultats de cette élection ne sont pas encore rendus publics.&quot;);</span>
+        }
+
+<span class="fc" id="L181">        ElectionResult result = resultRepository.findByElectionId(electionId)</span>
+<span class="pc" id="L182">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Aucun résultat publié pour ce scrutin&quot;));</span>
+
+<span class="fc" id="L184">        List&lt;CandidateResultDto&gt; candidates = deserializeCandidateResults(result.getDonneesCandidatsJson());</span>
+<span class="fc" id="L185">        return mapToDto(result, candidates);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public ElectionResultDto getElectionResultsForCommission(Long electionId) {
+<span class="fc" id="L190">        ElectionResult result = resultRepository.findByElectionId(electionId)</span>
+<span class="pc" id="L191">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Aucun dépouillement enregistré pour ce scrutin&quot;));</span>
+
+<span class="fc" id="L193">        List&lt;CandidateResultDto&gt; candidates = deserializeCandidateResults(result.getDonneesCandidatsJson());</span>
+<span class="fc" id="L194">        return mapToDto(result, candidates);</span>
+    }
+
+    private List&lt;CandidateResultDto&gt; deserializeCandidateResults(String json) {
+        try {
+<span class="fc" id="L199">            return objectMapper.readValue(json, new TypeReference&lt;List&lt;CandidateResultDto&gt;&gt;() {});</span>
+<span class="nc" id="L200">        } catch (Exception e) {</span>
+<span class="nc" id="L201">            log.error(&quot;Erreur de désérialisation des résultats des candidats&quot;, e);</span>
+<span class="nc" id="L202">            return new ArrayList&lt;&gt;();</span>
+        }
+    }
+
+    private ElectionResultDto mapToDto(ElectionResult entity, List&lt;CandidateResultDto&gt; candidates) {
+<span class="fc" id="L207">        ElectionResultDto dto = new ElectionResultDto();</span>
+<span class="fc" id="L208">        dto.setId(entity.getId());</span>
+<span class="fc" id="L209">        dto.setElectionId(entity.getElection().getId());</span>
+<span class="fc" id="L210">        dto.setElectionTitre(entity.getElection().getTitre());</span>
+<span class="fc" id="L211">        dto.setInscritsTotal(entity.getInscritsTotal());</span>
+<span class="fc" id="L212">        dto.setVotantsTotal(entity.getVotantsTotal());</span>
+<span class="fc" id="L213">        dto.setBulletinsValides(entity.getBulletinsValides());</span>
+<span class="fc" id="L214">        dto.setBulletinsBlancs(entity.getBulletinsBlancs());</span>
+<span class="fc" id="L215">        dto.setTauxParticipation(entity.getTauxParticipation());</span>
+<span class="fc" id="L216">        dto.setStatutDepouillement(entity.getStatutDepouillement());</span>
+<span class="fc" id="L217">        dto.setDateDepouillement(entity.getDateDepouillement());</span>
+<span class="fc" id="L218">        dto.setDateValidation(entity.getDateValidation());</span>
+<span class="fc" id="L219">        dto.setResultatsCandidats(candidates);</span>
+<span class="fc" id="L220">        return dto;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

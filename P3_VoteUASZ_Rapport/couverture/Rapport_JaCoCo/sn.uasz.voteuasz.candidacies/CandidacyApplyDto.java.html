@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="fr"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CandidacyApplyDto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">VoteUASZ Backend</a> &gt; <a href="index.source.html" class="el_package">sn.uasz.voteuasz.candidacies</a> &gt; <span class="el_source">CandidacyApplyDto.java</span></div><h1>CandidacyApplyDto.java</h1><pre class="source lang-java linenums">package sn.uasz.voteuasz.candidacies;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+public class CandidacyApplyDto {
+
+    @NotNull(message = &quot;L'identifiant du scrutin est obligatoire&quot;)
+    private Long electionId;
+
+    @NotBlank(message = &quot;La profession de foi est obligatoire&quot;)
+    private String professionFoi;
+
+    private String biographie;
+
+<span class="fc" id="L16">    public CandidacyApplyDto() {</span>
+<span class="fc" id="L17">    }</span>
+
+    public Long getElectionId() {
+<span class="fc" id="L20">        return electionId;</span>
+    }
+
+    public void setElectionId(Long electionId) {
+<span class="fc" id="L24">        this.electionId = electionId;</span>
+<span class="fc" id="L25">    }</span>
+
+    public String getProfessionFoi() {
+<span class="fc" id="L28">        return professionFoi;</span>
+    }
+
+    public void setProfessionFoi(String professionFoi) {
+<span class="fc" id="L32">        this.professionFoi = professionFoi;</span>
+<span class="fc" id="L33">    }</span>
+
+    public String getBiographie() {
+<span class="fc" id="L36">        return biographie;</span>
+    }
+
+    public void setBiographie(String biographie) {
+<span class="fc" id="L40">        this.biographie = biographie;</span>
+<span class="fc" id="L41">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
